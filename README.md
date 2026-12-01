@@ -1,235 +1,115 @@
 <div align="center">
 
-# 🧠 Albus — AI Proctored Assessment Platform
+# Albus
 
-**Enterprise-grade, AI-powered proctored assessment platform for coding exams**  
-Real-time monitoring · LLM-based code evaluation · Multi-tenant · Production-ready
+### AI-proctored coding assessments, done right.
 
-[![CI/CD](https://img.shields.io/github/actions/workflow/status/yash249114/ai-proctoring-platform/ci-cd.yml?branch=main&label=CI%2FCD&logo=github)](https://github.com/yash249114/ai-proctoring-platform/actions)
-[![Security Scan](https://img.shields.io/github/actions/workflow/status/yash249114/ai-proctoring-platform/security-scan.yml?branch=main&label=Security&logo=github)](https://github.com/yash249114/ai-proctoring-platform/actions)
-[![Version](https://img.shields.io/badge/version-2.0.0-blue?logo=semver)](VERSION)
-[![Python](https://img.shields.io/badge/python-3.11%2B-blue?logo=python)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://react.dev/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+Live proctoring · Sandboxed multi-language judge · LLM code review · Recruiter analytics
 
----
+[**Live demo →  ai-proctoring-platform.vercel.app**](https://ai-proctoring-platform.vercel.app)
+
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+[![React](https://img.shields.io/badge/React_18-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Tailwind](https://img.shields.io/badge/Tailwind-0F172A?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8)](https://tailwindcss.com/)
+[![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://ai-proctoring-platform.vercel.app)
 
 </div>
 
-## Overview
+---
 
-Albus is a full-stack, AI-proctored assessment platform purpose-built for **coding exams**. It combines **real-time WebSocket proctoring** (tab-switch detection, face tracking, phone detection) with **LLM-powered code evaluation** via OpenRouter to deliver a complete remote assessment solution.
+## Why Albus
 
-Three user roles — **Albus (super admin)**, **Company (recruiter/educator)**, and **Student (test taker)** — each with dedicated dashboards, authentication flows, and API scopes.
-
-## Architecture
-
-```
-┌─────────────┐      ┌──────────────┐      ┌──────────────┐
-│  Frontend   │─────▶│   Backend    │─────▶│   MongoDB    │
-│  (React 18) │      │  (FastAPI)   │      │  (Primary)   │
-└─────────────┘      └──────┬───────┘      └──────────────┘
-       │                     │                      │
-       │ WebSocket           │ Redis                │ Qdrant
-       ▼                     ▼                      ▼
-┌─────────────┐      ┌──────────────┐      ┌──────────────┐
-│  Proctoring │      │  Session     │      │  Vector DB   │
-│  (Real-time)│      │  Cache       │      │  (AI/RAG)    │
-└─────────────┘      └──────────────┘      └──────────────┘
-
-            ┌──────────────────────────────────────────┐
-            │          Observability Stack              │
-            │  OTEL Collector → Prometheus + Loki       │
-            │                       → Grafana + Sentry   │
-            └──────────────────────────────────────────┘
-```
+Remote coding tests are easy to game and hard to grade. Albus closes both gaps: a browser-native proctor watches the session in real time, a sandboxed judge runs every submission against hidden test cases, and an LLM reviews code quality so recruiters get a signal, not just a score.
 
 ## Features
 
-### 🛡️ AI Proctoring
-- **Real-time WebSocket** monitoring during exams
-- Tab-switch detection with gap tracking
-- Face-away detection and phone detection events
-- Fullscreen enforcement with exit tracking
-- Automated disqualification based on configurable thresholds
-- Periodic webcam snapshots (every 30s)
+| | |
+|---|---|
+| **Real-time proctoring** | Tab-switch, focus-loss, face and phone detection streamed over WebSockets with a live integrity score. |
+| **Real compiler + judge** | Python, JavaScript, C, C++ and Java run in an isolated sandbox with time/memory limits. Hidden test cases never leak their I/O. |
+| **Monaco IDE** | VS Code-grade editor with per-language starter code, run-against-samples and submit. |
+| **LLM evaluation** | OpenRouter-backed review of correctness, complexity and style, blended with judge results. |
+| **Company workspace** | Create tests, invite candidates by email, track results and analytics dashboards. |
+| **Admin console** | Platform-wide oversight of companies, reports and contact requests. |
+| **Premium UI** | 3D WebGL welcome scene, motion-driven transitions, dark-first design system. |
 
-### 🤖 AI Evaluation
-- **LLM-powered code grading** via OpenRouter (Gemma, GPT-4, Claude)
-- MCQ evaluation with exact-match scoring
-- Per-question feedback with confidence scores
-- Complexity analysis (time & space)
-- Auto-submission on timer expiry
+## Architecture
 
-### 👥 Multi-Tenant Architecture
-- **Albus** — Super admin dashboard, company management, platform oversight
-- **Company** — Assessment creation, question bank, student management, results analytics
-- **Student** — Exam dashboard, real-time proctored exams, results with AI feedback
+```mermaid
+flowchart LR
+  subgraph Client["React + Vite (Vercel)"]
+    UI[Dashboards] --- IDE[Monaco IDE]
+    IDE --- PR[Proctor agent]
+  end
+  subgraph API["FastAPI (Render)"]
+    R[REST routers] --- WS[WebSocket hub]
+    R --- J[Sandboxed judge]
+    R --- L[LLM evaluator]
+  end
+  Client -- /api --> R
+  PR -- events --> WS
+  R --> DB[(MongoDB · Beanie)]
+  L --> OR[OpenRouter]
+```
 
-### 📊 Observability & Monitoring
-- OpenTelemetry tracing (traces, metrics, logs)
-- Prometheus metrics with pre-configured dashboards
-- Grafana dashboards (auto-provisioned)
-- Loki log aggregation
-- Sentry error tracking
-- Langfuse LLM observability
+## Tech stack
 
-### 🔧 Infrastructure
-- Docker Compose for dev & production
-- Multi-stage Docker builds (non-root users)
-- GitHub Actions CI/CD (lint → test → build → deploy)
-- Automated MongoDB backups with S3 sync
-- Prometheus alert rules and Grafana auto-provisioning
+- **Frontend:** React 18, Vite, TailwindCSS, Monaco Editor, React Three Fiber, Framer Motion, Recharts
+- **Backend:** FastAPI, Beanie/Motor, WebSockets, JWT auth
+- **Data:** MongoDB (primary), Redis (sessions), Qdrant (optional, RAG)
+- **AI:** OpenRouter LLMs for code evaluation
+- **Deploy:** Vercel (frontend), Render (API), Docker Compose (self-host)
 
-## Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| **Backend** | Python 3.11+, FastAPI, Uvicorn (ASGI) |
-| **Database** | MongoDB 7 (Motor + Beanie ODM) |
-| **Cache** | Redis 7 (AOF persistence) |
-| **Vector DB** | Qdrant 1.13 (semantic search / RAG) |
-| **Frontend** | React 18, Vite 5, TailwindCSS 3, Framer Motion |
-| **Code Editor** | Monaco Editor (VS Code core) |
-| **Charts** | Recharts |
-| **AI / LLM** | OpenRouter (Gemma, GPT-4, Claude) |
-| **Auth** | JWT (access + refresh), bcrypt, OTP |
-| **Scraping** | BeautifulSoup4, httpx (LeetCode, CodeChef, GFG) |
-| **Email** | SMTP (STARTTLS) with HTML templates |
-| **Rate Limiting** | slowapi |
-| **Background Tasks** | APScheduler |
-| **Container** | Docker, Docker Compose (dev + prod) |
-| **CI/CD** | GitHub Actions → GHCR |
-| **Monitoring** | OpenTelemetry, Prometheus, Grafana, Loki |
-| **Error Tracking** | Sentry |
-| **LLM Observability** | Langfuse |
-| **Load Testing** | Locust, k6 |
-| **Testing** | Pytest, Playwright, Vitest |
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.11+, Node.js 20+
-- Docker & Docker Compose 2.20+ (for full stack)
-- MongoDB 7 and Redis 7 (for local dev)
-
-### Development
+## Quick start
 
 ```bash
-# Clone the repository
-git clone https://github.com/yash249114/ai-proctoring-platform.git
-cd ai-proctoring-platform
-
-# Backend setup
+# Backend
 cd backend
-cp .env.example .env           # configure environment variables
 pip install -r requirements.txt
-uvicorn app.main:app --reload  # runs on :8000
+cp .env.example .env          # set MONGODB_URL, JWT_SECRET, OPENROUTER_API_KEY
+uvicorn main:app --reload
 
-# Frontend setup (in a separate terminal)
+# Frontend
 cd frontend
 npm install
-npm run dev                    # runs on :5173
-
-# Or run the full stack with Docker
-docker compose up --build -d
+npm run dev                   # http://localhost:5173
 ```
 
-### Production
+Or run everything with Docker:
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d
+docker compose up --build
 ```
 
-See [Deployment Guide](docs/deployment-guide.md) for complete production setup (SSL, secrets, scaling).
+## Tests
 
-### Environment Variables
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `MONGO_URI` | Yes | `mongodb://localhost:27017` | MongoDB connection string |
-| `JWT_SECRET` | Yes | `change-me-in-production` | JWT signing key (min 32 chars) |
-| `OPENROUTER_API_KEY` | Yes | — | OpenRouter API key for LLM evaluation |
-| `ALBUS_EMAIL` | Yes | `admin@albus.ai` | Super admin email |
-| `ALBUS_PASSWORD` | Yes | — | Super admin password |
-| `MAIL_USERNAME` | For email | — | SMTP username |
-| `MAIL_PASSWORD` | For email | — | SMTP password |
-| `REDIS_URL` | No | `redis://localhost:6379/0` | Redis connection |
-| `SENTRY_DSN` | No | — | Sentry error tracking |
-| `OTLP_ENDPOINT` | No | `http://otel-collector:4318` | OpenTelemetry collector |
-
-## Directory Structure
-
-```
-ai-proctoring-platform/
-├── backend/                      # FastAPI application
-│   ├── app/
-│   │   ├── api/v1/routers/       # 7 REST routers + WebSocket
-│   │   ├── core/                 # Auth, middleware, exceptions, logging
-│   │   ├── models/               # 9 Beanie ODM document models
-│   │   ├── schemas/              # Pydantic request/response schemas
-│   │   ├── repositories/         # Data access layer (base + 4 impls)
-│   │   ├── services/             # Email service
-│   │   ├── cache/                # Redis cache client
-│   │   ├── storage/              # File storage abstraction (local/S3)
-│   │   ├── events/               # In-process event bus
-│   │   ├── workers/              # Background task scheduler
-│   │   └── utils/                # Pagination, helpers
-│   ├── services/                 # Legacy: proctor, eval, ws_manager, scraper, email
-│   ├── routers/                  # Legacy: albus_auth only
-│   ├── models/                   # Legacy: re-export shims
-│   ├── tests/                    # 132 pytest tests
-│   ├── main.py                   # Legacy entry point
-│   └── app/main.py               # Production entry point
-├── frontend/                     # React SPA
-│   ├── src/
-│   │   ├── pages/                # 20 lazy-loaded page components
-│   │   ├── components/           # UI library, exam, AI, layout components
-│   │   ├── context/              # Auth context & hooks
-│   │   ├── hooks/                # useWebSocket, useProctoring, useTimer, etc.
-│   │   └── api/                  # Axios instance, AI API
-│   ├── tests/                    # Vitest tests
-│   └── Dockerfile                # Multi-stage nginx build
-├── config/                       # Infrastructure configuration
-│   ├── prometheus.yml            # Metrics scraper config
-│   ├── loki.yml                  # Log aggregation config
-│   ├── otel-collector.yml        # OpenTelemetry pipeline
-│   └── grafana/                  # Auto-provisioned dashboards & datasources
-├── scripts/                      # deploy, backup, entrypoint
-├── tests/load/                   # Locust + k6 load testing
-├── docs/                         # Documentation
-├── docker-compose.yml            # Development stack
-├── docker-compose.prod.yml       # Production stack (11 services)
-└── .github/workflows/            # CI/CD + Security Scan
+```bash
+cd backend && pytest -q
+cd frontend && npx vitest run
 ```
 
-## Documentation
-
-| Document | Description |
-|----------|-------------|
-| [Architecture](ARCHITECTURE.md) | System architecture, component design, data flow |
-| [API Reference](API.md) | REST API endpoints, authentication, WebSocket protocol |
-| [AI Pipeline](AI.md) | Proctoring & evaluation pipeline, model details |
-| [Deployment Guide](docs/deployment-guide.md) | Production deployment, env vars, scaling |
-| [Security](SECURITY.md) | Security model, encryption, authentication |
-| [Operational Runbook](docs/runbook.md) | Incident response, runbooks, monitoring |
-| [Incident Response Guide](docs/incident-response-guide.md) | P0–P3 procedures, postmortem templates |
-| [Maintenance Guide](docs/maintenance-guide.md) | Daily/weekly/monthly/quarterly procedures |
-| [Contributing](CONTRIBUTING.md) | Development setup, code style, PR process |
-| [Roadmap](ROADMAP.md) | Future plans and milestones |
-
-## CI/CD Pipeline
+## Project structure
 
 ```
-Push → Lint & Format → Security Scan → Unit/Integration Tests (3.11, 3.12)
-   → Docker Build & Push to GHCR → Staging Deploy → Production Deploy (tags)
+backend/    FastAPI app, routers, judge, proctoring services
+frontend/   React app, design system (components/ui), pages
+docs/       Deployment, runbook, AI evaluation guides
+config/     Observability and infra config
 ```
 
-**Quality gates:** linting clean, no critical vulnerabilities, all tests pass, coverage > 80%.
+## Screenshots
+
+| Welcome | Exam IDE | Company dashboard |
+|---|---|---|
+| _coming soon_ | _coming soon_ | _coming soon_ |
+
+## Docs
+
+[Architecture](ARCHITECTURE.md) · [API](API.md) · [Deployment](docs/deployment-guide.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
-[MIT](LICENSE) © 2026 Albus AI Proctoring Platform
+MIT © Yashwanth
