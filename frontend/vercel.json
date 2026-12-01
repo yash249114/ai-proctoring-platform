@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/(.*)",
-      "destination": "https://ai-proctoring-platform.onrender.com/$1"
+      "destination": "https://ai-proctoring-platform.onrender.com/api/$1"
     },
     {
       "source": "/uploads/(.*)",

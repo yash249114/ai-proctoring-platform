@@ -1,62 +1,106 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { ProtectedRoute, PublicRoute } from "./components/auth/ProtectedRoute";
+import { ToastContainer } from "./components/ui/Toast";
+import { PageSkeleton } from "./components/ui/Skeleton";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
 
-// Public Pages
-import LandingPage from "./pages/LandingPage";
-import LoginSelector from "./pages/LoginSelector";
-import AboutPage from "./pages/AboutPage";
-import ContactPage from "./pages/ContactPage";
-import ReportPage from "./pages/ReportPage";
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const LoginSelector = lazy(() => import("./pages/LoginSelector"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const ReportPage = lazy(() => import("./pages/ReportPage"));
 
-// Albus
-import AlbusLogin from "./pages/AlbusLogin";
-import AlbusDashboard from "./pages/AlbusDashboard";
+const AlbusLogin = lazy(() => import("./pages/AlbusLogin"));
+const AlbusDashboard = lazy(() => import("./pages/AlbusDashboard"));
 
-// Company
-import CompanyRegister from "./pages/CompanyRegister";
-import CompanyLogin from "./pages/CompanyLogin";
-import CompanyDashboard from "./pages/CompanyDashboard";
-import CreateAssessment from "./pages/CreateAssessment";
-import CreateQuestion from "./pages/CreateQuestion";
-import SendAssessment from "./pages/SendAssessment";
-import CompanyResults from "./pages/CompanyResults";
+const CompanyRegister = lazy(() => import("./pages/CompanyRegister"));
+const CompanyLogin = lazy(() => import("./pages/CompanyLogin"));
+const CompanyDashboard = lazy(() => import("./pages/CompanyDashboard"));
+const CreateAssessment = lazy(() => import("./pages/CreateAssessment"));
+const CreateQuestion = lazy(() => import("./pages/CreateQuestion"));
+const SendAssessment = lazy(() => import("./pages/SendAssessment"));
+const CompanyResults = lazy(() => import("./pages/CompanyResults"));
+const AIDashboard = lazy(() => import("./pages/AIDashboard"));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const QuestionBank = lazy(() => import("./pages/QuestionBank"));
 
-// Student
-import StudentLogin from "./pages/StudentLogin";
-import StudentDashboard from "./pages/StudentDashboard";
-import ExamPage from "./pages/ExamPage";
-import ResultsPage from "./pages/ResultsPage";
+const StudentLogin = lazy(() => import("./pages/StudentLogin"));
+const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
+const ExamPage = lazy(() => import("./pages/ExamPage"));
+const ResultsPage = lazy(() => import("./pages/ResultsPage"));
+
+const SuspenseWrapper = ({ children }) => (
+  <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center"><PageSkeleton /></div>}>
+    {children}
+  </Suspense>
+);
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        {/* Albus */}
-        <Route path="/albus/login" element={<AlbusLogin />} />
-        <Route path="/albus/dashboard" element={<AlbusDashboard />} />
+    <ErrorBoundary>
+      <BrowserRouter>
+        <ThemeProvider>
+          <AuthProvider>
+            <a href="#main-content" className="skip-link">Skip to content</a>
+            <ToastContainer />
+            <Routes>
+              <Route path="/" element={<SuspenseWrapper><LandingPage /></SuspenseWrapper>} />
+              <Route path="/login" element={<SuspenseWrapper><PublicRoute><LoginSelector /></PublicRoute></SuspenseWrapper>} />
+              <Route path="/about" element={<SuspenseWrapper><AboutPage /></SuspenseWrapper>} />
+              <Route path="/contact" element={<SuspenseWrapper><ContactPage /></SuspenseWrapper>} />
+              <Route path="/report" element={<SuspenseWrapper><ReportPage /></SuspenseWrapper>} />
 
-        {/* Company */}
-        <Route path="/company/register" element={<CompanyRegister />} />
-        <Route path="/company/login" element={<CompanyLogin />} />
-        <Route path="/company/dashboard" element={<CompanyDashboard />} />
-        <Route path="/company/assessments/create" element={<CreateAssessment />} />
-        <Route path="/company/questions/create" element={<CreateQuestion />} />
-        <Route path="/company/assessments/:id/send" element={<SendAssessment />} />
-        <Route path="/company/results/:id" element={<CompanyResults />} />
+              <Route path="/albus/login" element={<SuspenseWrapper><AlbusLogin /></SuspenseWrapper>} />
+              <Route path="/albus/dashboard" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["albus"]}><AlbusDashboard /></ProtectedRoute></SuspenseWrapper>
+              } />
 
-        {/* Student */}
-        <Route path="/student/login" element={<StudentLogin />} />
-        <Route path="/student/dashboard" element={<StudentDashboard />} />
-        <Route path="/exam/:sessionId" element={<ExamPage />} />
-        <Route path="/results/:sessionId" element={<ResultsPage />} />
+              <Route path="/company/register" element={<SuspenseWrapper><CompanyRegister /></SuspenseWrapper>} />
+              <Route path="/company/login" element={<SuspenseWrapper><CompanyLogin /></SuspenseWrapper>} />
+              <Route path="/company/dashboard" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><CompanyDashboard /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/assessments/create" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><CreateAssessment /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/questions" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><QuestionBank /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/questions/create" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><CreateQuestion /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/assessments/:id/send" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><SendAssessment /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/results/:id" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><CompanyResults /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/ai-dashboard" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><AIDashboard /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/analytics" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><AnalyticsPage /></ProtectedRoute></SuspenseWrapper>
+              } />
 
-        {/* Default */}
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginSelector />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="/contact" element={<ContactPage />} />
-        <Route path="/report" element={<ReportPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </BrowserRouter>
+              <Route path="/student/login" element={<SuspenseWrapper><StudentLogin /></SuspenseWrapper>} />
+              <Route path="/student/dashboard" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><StudentDashboard /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/exam/:sessionId" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><ExamPage /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/results/:sessionId" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><ResultsPage /></ProtectedRoute></SuspenseWrapper>
+              } />
+
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </AuthProvider>
+        </ThemeProvider>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

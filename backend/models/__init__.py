@@ -1,12 +1,14 @@
-"""Database models package."""
+"""Backward compatibility bridge — models now live in app.models."""
 
-from .albus import Albus
-from .company import Company
-from .student import Student
-from .question import Question
-from .assessment import Assessment
-from .session import ExamSession
-from .submission import Submission
+from app.models.albus import Albus
+from app.models.company import Company
+from app.models.student import Student
+from app.models.question import Question
+from app.models.assessment import Assessment
+from app.models.session import ExamSession
+from app.models.submission import Submission
+from app.models.contact import Contact
+from app.models.report import Report
 
 __all__ = [
     "Albus",
@@ -16,4 +18,6 @@ __all__ = [
     "Assessment",
     "ExamSession",
     "Submission",
+    "Contact",
+    "Report",
 ]

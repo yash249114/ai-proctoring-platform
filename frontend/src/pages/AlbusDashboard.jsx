@@ -1,126 +1,79 @@
-import { useState, useEffect } from "react";
-import Navbar from "../components/Navbar";
+import { useState } from "react";
+import { Building2, FileText, Users, Activity, ShieldCheck, ShieldOff, Target, Inbox, Flag, RefreshCw } from "lucide-react";
+import DashboardLayout from "../components/layout/DashboardLayout";
+import PageHeader from "../components/ui/PageHeader";
+import StatCard from "../components/ui/StatCard";
+import Card from "../components/ui/Card";
+import Button from "../components/ui/Button";
+import DataTable from "../components/ui/DataTable";
+import Badge from "../components/ui/Badge";
+import { showToast } from "../components/ui/Toast";
+import useApi from "../hooks/useApi";
 import api from "../api/axios";
+import { errMsg, formatDate } from "../lib/cn";
 
 export default function AlbusDashboard() {
-  const [stats, setStats] = useState({});
-  const [companies, setCompanies] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { data: stats, loading: sl, refetch: rs } = useApi("/albus/stats");
+  const { data: companies, loading: cl, setData } = useApi("/albus/companies", { initial: [] });
+  const [busy, setBusy] = useState(null);
+  const s = stats || {};
 
-  const fetchData = async () => {
+  const toggle = async (c) => {
+    setBusy(c.id);
     try {
-      const [statsRes, compRes] = await Promise.all([
-        api.get("/albus/stats"),
-        api.get("/albus/companies"),
-      ]);
-      setStats(statsRes.data);
-      setCompanies(compRes.data);
+      const { data } = await api.post(`/albus/companies/${c.id}/verify`);
+      setData((list) => list.map((x) => (x.id === c.id ? { ...x, is_verified: data.is_verified } : x)));
+      showToast(`${c.company_name} ${data.is_verified ? "verified" : "unverified"}`, "success");
+      rs({ silent: true });
     } catch (e) {
-      console.error(e);
+      showToast(errMsg(e, "Update failed"), "error");
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
-  useEffect(() => { fetchData(); }, []);
-
-  const toggleVerify = async (id) => {
-    try {
-      await api.post(`/albus/companies/${id}/verify`);
-      fetchData();
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const statCards = [
-    { label: "Companies", value: stats.total_companies ?? 0, icon: "🏢", color: "from-indigo-500 to-blue-600" },
-    { label: "Assessments", value: stats.total_assessments ?? 0, icon: "📝", color: "from-emerald-500 to-teal-600" },
-    { label: "Students", value: stats.total_students ?? 0, icon: "🎓", color: "from-amber-500 to-orange-600" },
-    { label: "Active Sessions", value: stats.active_sessions ?? 0, icon: "🔴", color: "from-red-500 to-pink-600" },
+  const columns = [
+    {
+      header: "Company", accessor: "company_name",
+      render: (c) => (
+        <div className="flex items-center gap-3">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground/[0.06] text-xs font-semibold text-foreground-muted">{c.company_name.slice(0, 2).toUpperCase()}</span>
+          <div className="min-w-0"><p className="truncate font-medium text-foreground">{c.company_name}</p><p className="truncate text-xs text-foreground-subtle">{c.email}</p></div>
+        </div>
+      ),
+    },
+    { header: "Assessments", accessor: "assessment_count", render: (c) => <span className="font-mono text-sm">{c.assessment_count}</span> },
+    { header: "Candidates", accessor: "active_students", render: (c) => <span className="font-mono text-sm">{c.active_students}</span> },
+    { header: "Joined", accessor: "registered_at", render: (c) => <span className="text-xs text-foreground-subtle">{formatDate(c.registered_at)}</span> },
+    { header: "Status", accessor: "is_verified", render: (c) => (c.is_verified ? <Badge variant="passed" dot>Verified</Badge> : <Badge variant="warning" dot>Pending</Badge>) },
+    {
+      header: "", render: (c) => (
+        <Button size="xs" variant={c.is_verified ? "ghost" : "secondary"} icon={c.is_verified ? ShieldOff : ShieldCheck} loading={busy === c.id} onClick={() => toggle(c)}>
+          {c.is_verified ? "Revoke" : "Verify"}
+        </Button>
+      ),
+    },
   ];
 
   return (
-    <div className="min-h-screen">
-      <Navbar />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <h2 className="text-2xl font-bold text-white mb-6">Platform Overview</h2>
-
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          {statCards.map((card, i) => (
-            <div key={card.label} className={`glass-card p-5 animate-fade-in stagger-${i + 1}`}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-gray-400">{card.label}</p>
-                  <p className="text-3xl font-bold text-white mt-1">{card.value}</p>
-                </div>
-                <div className={`text-3xl p-3 rounded-xl bg-gradient-to-br ${card.color} bg-opacity-10`}>
-                  {card.icon}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Companies Table */}
-        <div className="glass-card overflow-hidden animate-fade-in">
-          <div className="px-6 py-4 border-b border-white/5">
-            <h3 className="text-lg font-semibold text-white">Registered Companies</h3>
-          </div>
-          {loading ? (
-            <div className="p-12 text-center text-gray-400">Loading…</div>
-          ) : companies.length === 0 ? (
-            <div className="p-12 text-center text-gray-400">No companies registered yet</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="text-left text-xs text-gray-500 uppercase tracking-wider">
-                    <th className="px-6 py-3">Company</th>
-                    <th className="px-6 py-3">Email</th>
-                    <th className="px-6 py-3">Registered</th>
-                    <th className="px-6 py-3">Assessments</th>
-                    <th className="px-6 py-3">Students</th>
-                    <th className="px-6 py-3">Status</th>
-                    <th className="px-6 py-3">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {companies.map((c) => (
-                    <tr key={c.id} className="hover:bg-white/[0.02] transition-colors">
-                      <td className="px-6 py-4 text-sm font-medium text-white">{c.company_name}</td>
-                      <td className="px-6 py-4 text-sm text-gray-400">{c.email}</td>
-                      <td className="px-6 py-4 text-sm text-gray-400">
-                        {c.registered_at ? new Date(c.registered_at).toLocaleDateString() : "—"}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-400">{c.assessment_count}</td>
-                      <td className="px-6 py-4 text-sm text-gray-400">{c.active_students}</td>
-                      <td className="px-6 py-4">
-                        <span className={`badge ${c.is_verified ? "badge-active" : "badge-draft"}`}>
-                          {c.is_verified ? "Verified" : "Pending"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <button
-                          onClick={() => toggleVerify(c.id)}
-                          className={`btn-cool text-xs py-1.5 ${
-                            c.is_verified
-                              ? "text-red-400 border-red-500/20 hover:bg-red-500/10"
-                              : "btn-cool-emerald"
-                          }`}
-                        >
-                          {c.is_verified ? "Revoke" : "Verify"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+    <DashboardLayout title="Platform">
+      <PageHeader scene="knot" eyebrow="Albus admin" title="Platform overview" description="Every tenant, assessment and session across the platform."
+        actions={<Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => rs()}>Refresh</Button>} />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard loading={sl} label="Companies" value={s.total_companies ?? 0} icon={Building2} color="indigo" hint={`${s.verified_companies ?? 0} verified`} />
+        <StatCard loading={sl} label="Assessments" value={s.total_assessments ?? 0} icon={FileText} color="blue" />
+        <StatCard loading={sl} label="Candidates" value={s.total_students ?? 0} icon={Users} color="emerald" hint={`${s.total_submissions ?? 0} submissions`} />
+        <StatCard loading={sl} label="Live sessions" value={s.active_sessions ?? 0} icon={Activity} color="amber" />
       </div>
-    </div>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard loading={sl} label="Average score" value={s.avg_score ?? 0} suffix="%" icon={Target} color="indigo" />
+        <StatCard loading={sl} label="Issue reports" value={s.open_reports ?? 0} icon={Flag} color="red" />
+        <StatCard loading={sl} label="Contact requests" value={s.contacts ?? 0} icon={Inbox} color="blue" />
+      </div>
+      <Card className="mt-6 animate-slide-up">
+        <DataTable columns={columns} data={companies || []} loading={cl} searchable sortable paginated pageSize={10} searchPlaceholder="Search companies…"
+          emptyIcon={Building2} emptyTitle="No companies yet" emptyDescription="Registered organisations will appear here." />
+      </Card>
+    </DashboardLayout>
   );
 }

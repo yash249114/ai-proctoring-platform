@@ -1,13 +1,4 @@
-from datetime import datetime
-from beanie import Document
-from pydantic import Field
-from typing import Optional
+"""Backward compatibility — re-export from app.models."""
+from app.models.report import Report
 
-class Report(Document):
-    email: str
-    issue_type: str
-    description: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-
-    class Settings:
-        name = "reports"
+__all__ = ["Report"]

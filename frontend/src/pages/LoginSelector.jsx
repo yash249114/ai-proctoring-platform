@@ -1,75 +1,62 @@
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
-import { Shield, Building2 } from "lucide-react";
-import Navbar from "../components/Navbar";
+import { ArrowRight, Building2, GraduationCap, ShieldCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import Logo from "../components/ui/Logo";
+import useSpotlight from "../hooks/useSpotlight";
+
+const options = [
+  { icon: Building2, title: "Company", desc: "Create assessments, manage candidates and review scored results.", path: "/company/login", cta: "Sign in as company", tone: "from-violet-500/20" },
+  { icon: GraduationCap, title: "Candidate", desc: "Take an assessment you were invited to with your candidate ID.", path: "/student/login", cta: "Sign in as candidate", tone: "from-sky-500/20" },
+  { icon: ShieldCheck, title: "Platform admin", desc: "Verify workspaces and monitor platform health.", path: "/albus/login", cta: "Admin sign in", tone: "from-emerald-500/20" },
+];
+
+function Option({ o, i }) {
+  const onMove = useSpotlight();
+  const navigate = useNavigate();
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.15 + i * 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+      onMouseMove={onMove}
+      onClick={() => navigate(o.path)}
+      className="card spotlight card-interactive group relative flex flex-col overflow-hidden p-6 text-left"
+    >
+      <div className={`pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-gradient-to-br ${o.tone} to-transparent blur-2xl transition-opacity duration-500 group-hover:opacity-100 opacity-60`} />
+      <div className="relative mb-10 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-overlay text-foreground transition-all duration-500 group-hover:scale-110 group-hover:text-accent">
+        <o.icon size={20} />
+      </div>
+      <h2 className="relative text-lg font-semibold text-foreground">{o.title}</h2>
+      <p className="relative mt-1.5 text-sm leading-relaxed text-foreground-muted">{o.desc}</p>
+      <span className="relative mt-6 inline-flex items-center gap-1.5 text-[13px] font-medium text-foreground">
+        {o.cta}
+        <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" />
+      </span>
+    </motion.button>
+  );
+}
 
 export default function LoginSelector() {
-  const navigate = useNavigate();
-
   return (
-    <div className="min-h-screen bg-black text-white selection:bg-emerald-500/30 font-sans">
-      <div className="fixed inset-0 z-0 bg-[linear-gradient(to_right,#4f4f4f2e_1px,transparent_1px),linear-gradient(to_bottom,#4f4f4f2e_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
-      
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <div className="pt-8 px-8">
-          <div className="text-2xl font-bold tracking-tighter bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent cursor-pointer inline-block" onClick={() => navigate("/")}>
-            ALBUS
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-surface">
+      <div className="pointer-events-none absolute inset-0 bg-grid mask-radial opacity-60" />
+      <div className="pointer-events-none absolute left-1/2 top-0 h-[500px] w-[900px] -translate-x-1/2 bg-[radial-gradient(ellipse_at_top,rgb(var(--accent)/0.2),transparent_60%)]" />
+      <div className="relative flex items-center justify-between px-6 py-6 sm:px-10">
+        <Logo />
+        <Link to="/" className="text-[13px] text-foreground-muted transition-colors hover:text-foreground">Back to site</Link>
+      </div>
+      <div className="relative flex flex-1 items-center justify-center px-6 pb-20">
+        <div className="w-full max-w-4xl">
+          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mb-10 text-center">
+            <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Sign in to Albus</h1>
+            <p className="mt-3 text-foreground-muted">Choose how you&apos;re using Albus today.</p>
+          </motion.div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {options.map((o, i) => <Option key={o.title} o={o} i={i} />)}
           </div>
-        </div>
-
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-4xl w-full grid grid-cols-1 md:grid-cols-2 gap-8">
-            {/* Albus Admin Card */}
-            <motion.div
-              initial={{ opacity: 0, x: -50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="group relative p-8 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-indigo-500/50 rounded-3xl transition-all cursor-pointer overflow-hidden flex flex-col items-center text-center"
-              onClick={() => navigate("/albus/login")}
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-purple-600/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-              <div className="relative z-10 w-20 h-20 rounded-full bg-indigo-500/20 flex items-center justify-center mb-6 border border-indigo-500/30 group-hover:scale-110 transition-transform">
-                <Shield className="w-10 h-10 text-indigo-400" />
-              </div>
-              <h2 className="relative z-10 text-2xl font-bold mb-3">Albus Admin</h2>
-              <p className="relative z-10 text-gray-400 mb-8 max-w-xs">
-                Platform administration and company oversight.
-              </p>
-              <button className="relative z-10 mt-auto w-full btn-cool btn-cool-indigo">
-                Login as ALBUS ADMIN
-              </button>
-            </motion.div>
-
-            {/* Company Card */}
-            <motion.div
-              initial={{ opacity: 0, x: 50 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="group relative p-8 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-500/50 rounded-3xl transition-all cursor-pointer overflow-hidden flex flex-col items-center text-center"
-              onClick={() => navigate("/company/login")}
-            >
-              <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-teal-600/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-              <div className="relative z-10 w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6 border border-emerald-500/30 group-hover:scale-110 transition-transform">
-                <Building2 className="w-10 h-10 text-emerald-400" />
-              </div>
-              <h2 className="relative z-10 text-2xl font-bold mb-3">Company Portal</h2>
-              <p className="relative z-10 text-gray-400 mb-8 max-w-xs">
-                Create assessments and manage your candidates.
-              </p>
-              <button 
-                onClick={(e) => { e.stopPropagation(); navigate("/company/login"); }}
-                className="relative z-10 mt-auto w-full btn-cool btn-cool-emerald mb-4"
-              >
-                Login as Company
-              </button>
-              <button 
-                onClick={(e) => { e.stopPropagation(); navigate("/company/register"); }}
-                className="relative z-10 text-sm text-gray-500 hover:text-emerald-400 transition-colors"
-              >
-                New company? Register here
-              </button>
-            </motion.div>
-          </div>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-10 text-center text-[13px] text-foreground-muted">
+            Hiring for the first time? <Link to="/company/register" className="font-medium text-foreground underline-offset-4 hover:underline">Create a free workspace</Link>
+          </motion.p>
         </div>
       </div>
     </div>

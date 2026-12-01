@@ -11,7 +11,6 @@ export default function useProctoring(sendMessage, webcamRef) {
     const handleVisibility = () => {
       if (document.hidden) {
         tabLeftAt.current = Date.now();
-        sendMessage("proctor_event", { event: "tab_switch", severity: "medium" });
         setViolationCount((c) => c + 1);
         setLastViolation("Tab switch detected");
       } else if (tabLeftAt.current) {
