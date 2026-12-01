@@ -1,83 +1,59 @@
 import { useState } from "react";
-import { useNavigate, Link, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight, Lock, Mail } from "lucide-react";
 import api from "../api/axios";
-import BackButton from "../components/BackButton";
+import { useAuth } from "../context/AuthContext";
+import AuthLayout, { FormError, FormSuccess } from "../components/layout/AuthLayout";
+import Button from "../components/ui/Button";
+import { Checkbox, Input } from "../components/ui/Input";
+import { errMsg } from "../lib/cn";
 
 export default function CompanyLogin() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const [successMsg, setSuccessMsg] = useState(location.state?.message || "");
+  const { login } = useAuth();
+  const [form, setForm] = useState({ email: location.state?.email || "", password: "", remember_me: true });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
     try {
-      const { data } = await api.post("/company/login", { email, password });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("role", "company");
-      localStorage.setItem("company_id", data.company_id);
-      localStorage.setItem("company_name", data.company_name);
-      navigate("/company/dashboard");
+      const { data } = await api.post("/auth/company/login", form);
+      await login(data.access_token, "company", {
+        company_id: data.company_id,
+        company_name: data.company_name,
+        email: data.email,
+      });
+      navigate(location.state?.from || "/company/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.detail || "Login failed");
+      setError(errMsg(err, "Invalid email or password"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background Decor */}
-      <div className="blob w-[400px] h-[400px] bg-emerald-600/30 top-[-100px] right-[-100px]" />
-      <div className="blob w-[300px] h-[300px] bg-teal-600/30 bottom-[-50px] left-[-50px] animation-delay-2000" />
-
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <BackButton to="/login" />
-        
-        <div className="glass-card p-8 relative pulse-glow overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent pointer-events-none" />
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent mb-2 tracking-tighter">
-            COMPANY LOGIN
-          </h1>
-          <p className="text-gray-400 text-sm">Access your assessment dashboard</p>
+    <AuthLayout
+      title="Welcome back"
+      subtitle="Sign in to your hiring workspace."
+      back="/login"
+      footer={<>New to Albus? <Link to="/company/register" className="font-medium text-foreground underline-offset-4 hover:underline">Create a workspace</Link></>}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <FormSuccess>{location.state?.message}</FormSuccess>
+        <FormError>{error}</FormError>
+        <Input label="Work email" type="email" icon={Mail} placeholder="you@company.com" autoComplete="email" required autoFocus
+          value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <Input label="Password" type="password" icon={Lock} placeholder="••••••••" autoComplete="current-password" required
+          value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <div className="flex items-center justify-between pt-1">
+          <Checkbox checked={form.remember_me} onChange={(v) => setForm({ ...form, remember_me: v })} label="Keep me signed in" />
         </div>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Email</label>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-              placeholder="hr@company.com" required />
-          </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-              placeholder="••••••••" required />
-          </div>
-          {successMsg && <div className="text-green-400 text-sm bg-green-500/10 px-4 py-2 rounded-lg">{successMsg}</div>}
-          {error && <div className="text-red-400 text-sm bg-red-500/10 px-4 py-2 rounded-lg">{error}</div>}
-          <button type="submit" disabled={loading}
-            className="w-full btn-cool btn-cool-emerald">
-            {loading ? "Signing in…" : "Sign In"}
-          </button>
-          <p className="text-center text-sm text-gray-400">
-            New company?{" "}
-            <Link to="/company/register" className="text-emerald-400 hover:underline">Register here</Link>
-          </p>
-        </form>
-        </div>
-      </motion.div>
-    </div>
+        <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Sign in</Button>
+      </form>
+    </AuthLayout>
   );
 }

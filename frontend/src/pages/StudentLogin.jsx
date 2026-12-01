@@ -1,75 +1,75 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Lock, IdCard, Camera, Wifi, Monitor } from "lucide-react";
 import { motion } from "framer-motion";
 import api from "../api/axios";
-import BackButton from "../components/BackButton";
+import { useAuth } from "../context/AuthContext";
+import AuthLayout, { FormError } from "../components/layout/AuthLayout";
+import Button from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
+import { errMsg } from "../lib/cn";
+
+const checks = [
+  { icon: Camera, t: "Webcam access", d: "Your camera stays on for the whole assessment." },
+  { icon: Monitor, t: "Full-screen mode", d: "Leaving the tab is recorded as a violation." },
+  { icon: Wifi, t: "Stable connection", d: "Answers autosave; you can resume after a drop." },
+];
 
 export default function StudentLogin() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const navigate = useNavigate();
+  const { login } = useAuth();
+  const [form, setForm] = useState({ username: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    setError(""); setLoading(true);
+    setError("");
+    setLoading(true);
     try {
-      const { data } = await api.post("/student/login", { username, password });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("role", "student");
-      localStorage.setItem("student_id", data.student_id);
-      localStorage.setItem("student_name", data.name);
-      navigate("/student/dashboard");
+      const { data } = await api.post("/auth/student/login", form);
+      await login(data.token, "student", { student_id: data.student_id, name: data.name, email: data.email });
+      navigate("/student/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.detail || "Invalid credentials");
+      setError(errMsg(err, "Invalid candidate ID or password"));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background Decor */}
-      <div className="blob w-[400px] h-[400px] bg-blue-600/30 top-[-100px] left-[-100px]" />
-      <div className="blob w-[300px] h-[300px] bg-cyan-600/30 bottom-[-50px] right-[-50px] animation-delay-2000" />
-
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <BackButton to="/login" />
-        
-        <div className="glass-card p-8 relative pulse-glow overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent pointer-events-none" />
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent mb-2 tracking-tighter">
-            STUDENT PORTAL
-          </h1>
-          <p className="text-gray-400 text-sm">Enter your credentials to start the assessment</p>
-        </div>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Username (College ID)</label>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} required
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50 transition-all"
-              placeholder="CSE001" />
+    <AuthLayout
+      title="Candidate sign in"
+      subtitle="Use the credentials from your invitation email."
+      back="/login"
+      footer={<>Trouble signing in? <Link to="/report" className="font-medium text-foreground underline-offset-4 hover:underline">Report an issue</Link></>}
+      aside={
+        <div>
+          <p className="text-xs font-medium uppercase tracking-[0.16em] text-accent">Before you begin</p>
+          <h2 className="mt-3 max-w-md text-2xl font-semibold tracking-tight text-foreground">A quick checklist for a smooth, fair assessment.</h2>
+          <div className="mt-8 space-y-3">
+            {checks.map((c, i) => (
+              <motion.div key={c.t} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1 }}
+                className="flex gap-4 rounded-2xl border border-border bg-surface/60 p-4 backdrop-blur">
+                <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent"><c.icon size={17} /></div>
+                <div>
+                  <p className="text-sm font-medium text-foreground">{c.t}</p>
+                  <p className="mt-0.5 text-[13px] text-foreground-muted">{c.d}</p>
+                </div>
+              </motion.div>
+            ))}
           </div>
-          <div>
-            <label className="block text-sm text-gray-400 mb-1.5">Password</label>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required
-              className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50 transition-all"
-              placeholder="••••••••" />
-          </div>
-          {error && <div className="text-red-400 text-sm bg-red-500/10 px-4 py-2 rounded-lg">{error}</div>}
-          <button type="submit" disabled={loading}
-            className="w-full btn-cool btn-cool-indigo">
-            {loading ? "Signing in…" : "Sign In"}
-          </button>
-        </form>
         </div>
-      </motion.div>
-    </div>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <FormError>{error}</FormError>
+        <Input label="Candidate ID" icon={IdCard} placeholder="e.g. CS21B042" autoComplete="username" required autoFocus
+          value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
+        <Input label="Password" type="password" icon={Lock} placeholder="From your invitation" autoComplete="current-password" required
+          value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Continue</Button>
+      </form>
+    </AuthLayout>
   );
 }

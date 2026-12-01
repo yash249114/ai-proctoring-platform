@@ -1,80 +1,49 @@
 import { motion } from "framer-motion";
-import { Shield, Brain, Zap, Globe } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowRight, Scale, Zap, Lock, Heart } from "lucide-react";
+import MarketingLayout from "../components/layout/MarketingLayout";
+import Button from "../components/ui/Button";
+import Card from "../components/ui/Card";
 
-const features = [
-  { icon: <Shield className="w-6 h-6" />, title: "Secure Proctoring", desc: "Advanced AI monitoring for tab switching and webcam detection." },
-  { icon: <Brain className="w-6 h-6" />, title: "AI Evaluation", desc: "Automated code grading and aptitude scoring with LLM insights." },
-  { icon: <Zap className="w-6 h-6" />, title: "Instant Feedback", desc: "Candidates get results and AI-powered performance analysis instantly." },
-  { icon: <Globe className="w-6 h-6" />, title: "Global Scale", desc: "Built to handle thousands of concurrent assessments reliably." },
+const values = [
+  { icon: Scale, t: "Fair by default", d: "Every candidate gets the same problem, the same limits and the same judge. Scores come from test cases, not impressions." },
+  { icon: Zap, t: "Fast feedback", d: "Code runs in milliseconds. Results arrive the moment an assessment is submitted." },
+  { icon: Lock, t: "Secure by design", d: "Untrusted code runs in a locked-down sandbox with no network, capped memory and strict timeouts." },
+  { icon: Heart, t: "Respect for candidates", d: "Clear rules up front, autosave, resumable sessions and a calm, focused interface." },
 ];
 
 export default function AboutPage() {
-  const navigate = useNavigate();
-
   return (
-    <div className="min-h-screen bg-black text-white font-sans overflow-hidden">
-      <div className="fixed inset-0 z-0 bg-[radial-gradient(circle_at_50%_0%,#1e293b_0%,transparent_50%)]" />
-      
-      <div className="relative z-10 max-w-7xl mx-auto px-6 py-20">
-        <div className="pt-8 mb-12 flex justify-between items-center">
-          <div className="text-2xl font-bold tracking-tighter bg-gradient-to-r from-emerald-400 to-teal-500 bg-clip-text text-transparent cursor-pointer" onClick={() => navigate("/")}>
-            ALBUS
-          </div>
-        </div>
-
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-center mb-20"
-        >
-          <h1 className="text-5xl md:text-7xl font-bold mb-6 tracking-tight">
-            The standard for <br/> <span className="text-emerald-500">Secure Assessments</span>
+    <MarketingLayout>
+      <section className="relative mx-auto max-w-6xl px-6 pb-16 pt-36 text-center">
+        <div className="pointer-events-none absolute inset-0 bg-grid mask-radial opacity-60" />
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7 }} className="relative">
+          <p className="text-xs font-medium uppercase tracking-[0.18em] text-accent">About Albus</p>
+          <h1 className="mx-auto mt-4 max-w-3xl text-4xl font-semibold tracking-tight text-foreground sm:text-6xl">
+            Technical hiring should measure <span className="accent-text">skill</span>, not stamina.
           </h1>
-          <p className="text-gray-400 text-xl max-w-2xl mx-auto leading-relaxed">
-            Albus is built on the belief that fair evaluation should be accessible to every company. 
-            Our platform combines cutting-edge AI with a seamless candidate experience.
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-foreground-muted">
+            Albus is an assessment platform built around one idea: if you ask a candidate to write code, you should run it.
+            We combine a real code judge with live proctoring so hiring teams can trust every number they see.
           </p>
         </motion.div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {features.map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.1 }}
-              className="p-8 glass-card border border-white/5 hover:border-emerald-500/50 transition-all group"
-            >
-              <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-400 mb-6 group-hover:scale-110 transition-transform">
-                {f.icon}
-              </div>
-              <h3 className="text-xl font-semibold mb-3">{f.title}</h3>
-              <p className="text-gray-400 text-sm leading-relaxed">{f.desc}</p>
+      </section>
+      <section className="mx-auto max-w-6xl px-6 pb-24">
+        <div className="grid gap-4 sm:grid-cols-2">
+          {values.map((v, i) => (
+            <motion.div key={v.t} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08, duration: 0.6 }}>
+              <Card spotlight interactive className="h-full p-7">
+                <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-overlay text-accent"><v.icon size={19} /></div>
+                <h3 className="text-lg font-semibold text-foreground">{v.t}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-foreground-muted">{v.d}</p>
+              </Card>
             </motion.div>
           ))}
         </div>
-
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.6 }}
-          className="mt-32 p-12 glass-card border border-white/5 text-center relative overflow-hidden"
-        >
-          <div className="absolute inset-0 bg-emerald-500/5 blur-3xl rounded-full -translate-y-1/2" />
-          <h2 className="text-3xl font-bold mb-6 relative z-10">Our Mission</h2>
-          <p className="text-gray-400 max-w-3xl mx-auto text-lg leading-relaxed relative z-10">
-            To eliminate bias and friction in technical hiring by providing companies with 
-            unrivaled insights into candidate potential through secure, intelligent proctoring.
-          </p>
-          <button 
-            onClick={() => navigate("/login")}
-            className="btn-cool btn-cool-emerald mt-10"
-          >
-            JOIN THE FUTURE
-          </button>
-        </motion.div>
-      </div>
-    </div>
+        <div className="mt-16 flex flex-col items-center gap-3 text-center">
+          <p className="text-foreground-muted">Ready to see it in action?</p>
+          <Button to="/company/register" size="lg" iconRight={ArrowRight}>Create a workspace</Button>
+        </div>
+      </section>
+    </MarketingLayout>
   );
 }

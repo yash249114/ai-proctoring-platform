@@ -1,123 +1,113 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import api from "../api/axios";
-import TermsModal from "../components/TermsModal";
-import BackButton from "../components/BackButton";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Building2, Lock, Mail } from "lucide-react";
 import { motion } from "framer-motion";
+import api from "../api/axios";
+import { useAuth } from "../context/AuthContext";
+import AuthLayout, { FormError } from "../components/layout/AuthLayout";
+import Button from "../components/ui/Button";
+import Modal from "../components/ui/Modal";
+import { Checkbox, Input } from "../components/ui/Input";
+import { cn, errMsg } from "../lib/cn";
+
+function strength(pw) {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 14) s++;
+  return s;
+}
+const labels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+const colors = ["bg-red-400", "bg-red-400", "bg-amber-400", "bg-sky-400", "bg-emerald-400"];
+
+const TERMS = [
+  ["Acceptable use", "Use Albus only to run assessments for legitimate hiring or education. Do not upload malicious code or attempt to break the sandbox."],
+  ["Candidate data", "You are responsible for having a lawful basis to collect candidate data, including webcam snapshots and proctoring signals."],
+  ["Security", "Keep your credentials private. You are responsible for activity under your account."],
+  ["Availability", "We work hard to keep Albus available but do not guarantee uninterrupted service."],
+];
 
 export default function CompanyRegister() {
+  const navigate = useNavigate();
+  const { login } = useAuth();
   const [form, setForm] = useState({ company_name: "", email: "", password: "", confirm: "" });
-  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [terms, setTerms] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
+  const s = useMemo(() => strength(form.password), [form.password]);
+  const mismatch = form.confirm && form.confirm !== form.password;
 
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  const handleSubmit = async (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (form.password !== form.confirm) return setError("Passwords do not match");
-    if (!termsAccepted) return setError("You must accept the Terms & Conditions");
+    if (form.password.length < 8) return setError("Password must be at least 8 characters.");
+    if (mismatch) return setError("Passwords do not match.");
+    if (!terms) return setError("Please accept the terms to continue.");
     setLoading(true);
     try {
-      const { data } = await api.post("/company/register", {
-        company_name: form.company_name,
-        email: form.email,
+      await api.post("/auth/company/register", {
+        company_name: form.company_name.trim(),
+        email: form.email.trim(),
         password: form.password,
         terms_accepted: true,
       });
-      setSuccess(data.message);
+      const { data } = await api.post("/auth/company/login", { email: form.email.trim(), password: form.password, remember_me: true });
+      await login(data.access_token, "company", { company_id: data.company_id, company_name: data.company_name, email: data.email });
+      navigate("/company/dashboard", { replace: true });
     } catch (err) {
-      setError(err.response?.data?.detail || "Registration failed");
+      setError(errMsg(err, "Registration failed"));
     } finally {
       setLoading(false);
     }
   };
 
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background Decor */}
-      <div className="blob w-[400px] h-[400px] bg-emerald-600/30 top-[-100px] right-[-100px]" />
-      <div className="blob w-[300px] h-[300px] bg-teal-600/30 bottom-[-50px] left-[-50px] animation-delay-2000" />
-
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-md"
-      >
-        <BackButton to="/login" />
-        
-        <div className="glass-card p-8 relative pulse-glow overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-tr from-white/5 to-transparent pointer-events-none" />
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent mb-2 tracking-tighter">
-            COMPANY REGISTRATION
-          </h1>
-          <p className="text-gray-400 text-sm">Create your assessment platform account</p>
+    <AuthLayout
+      title="Create your workspace"
+      subtitle="Start running proctored technical assessments in minutes."
+      back="/login"
+      footer={<>Already have an account? <Link to="/company/login" className="font-medium text-foreground underline-offset-4 hover:underline">Sign in</Link></>}
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <FormError>{error}</FormError>
+        <Input label="Company name" icon={Building2} placeholder="Acme Inc." required autoFocus value={form.company_name} onChange={set("company_name")} />
+        <Input label="Work email" type="email" icon={Mail} placeholder="you@company.com" autoComplete="email" required value={form.email} onChange={set("email")} />
+        <div>
+          <Input label="Password" type="password" icon={Lock} placeholder="At least 8 characters" autoComplete="new-password" required value={form.password} onChange={set("password")} />
+          {form.password && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 flex items-center gap-2">
+              <div className="flex flex-1 gap-1">
+                {[0, 1, 2, 3].map((i) => (
+                  <span key={i} className={cn("h-1 flex-1 rounded-full transition-colors duration-300", i < s ? colors[s] : "bg-foreground/10")} />
+                ))}
+              </div>
+              <span className="w-16 text-right text-[11px] text-foreground-muted">{labels[s]}</span>
+            </motion.div>
+          )}
         </div>
-
-        {success ? (
-          <div className="text-center space-y-4">
-            <div className="text-5xl mb-4">✅</div>
-            <p className="text-green-400 text-sm bg-green-500/10 px-4 py-3 rounded-lg">{success}</p>
-            <button onClick={() => navigate("/company/login")}
-              className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-xl font-medium">
-              Go to Login
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Company Name</label>
-              <input value={form.company_name} onChange={set("company_name")} required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-                placeholder="Acme Corp" />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Email</label>
-              <input type="email" value={form.email} onChange={set("email")} required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-                placeholder="hr@acme.com" />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Password</label>
-              <input type="password" value={form.password} onChange={set("password")} required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-                placeholder="••••••••" />
-            </div>
-            <div>
-              <label className="block text-sm text-gray-400 mb-1.5">Confirm Password</label>
-              <input type="password" value={form.confirm} onChange={set("confirm")} required
-                className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-emerald-500/50 transition-all"
-                placeholder="••••••••" />
-            </div>
-            <label className="flex items-center gap-2 text-sm text-gray-400 cursor-pointer">
-              <input type="checkbox" checked={termsAccepted}
-                onChange={(e) => { if (!termsAccepted) setShowTerms(true); else setTermsAccepted(false); }}
-                className="w-4 h-4 rounded bg-white/10 border-white/20 accent-emerald-500" />
-              I agree to the{" "}
-              <button type="button" onClick={() => setShowTerms(true)} className="text-emerald-400 hover:underline">
-                Terms & Conditions
-              </button>
-            </label>
-            {error && <div className="text-red-400 text-sm bg-red-500/10 px-4 py-2 rounded-lg">{error}</div>}
-            <button type="submit" disabled={loading}
-              className="w-full btn-cool btn-cool-emerald">
-              {loading ? "Registering…" : "Register"}
-            </button>
-            <p className="text-center text-sm text-gray-400">
-              Already registered?{" "}
-              <Link to="/company/login" className="text-emerald-400 hover:underline">Sign in</Link>
-            </p>
-          </form>
-        )}
+        <Input label="Confirm password" type="password" icon={Lock} autoComplete="new-password" required value={form.confirm} onChange={set("confirm")} error={mismatch ? "Passwords do not match" : ""} />
+        <div className="flex items-center gap-1 pt-1 text-[13px]">
+          <Checkbox checked={terms} onChange={setTerms} label="I agree to the" />
+          <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-foreground underline-offset-4 hover:underline">terms of service</button>
         </div>
-      </motion.div>
-      <TermsModal isOpen={showTerms} onClose={() => setShowTerms(false)}
-        onAccept={() => { setTermsAccepted(true); setShowTerms(false); }} />
-    </div>
+        <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Create workspace</Button>
+      </form>
+
+      <Modal isOpen={showTerms} onClose={() => setShowTerms(false)} title="Terms of service" size="lg"
+        footer={<Button onClick={() => { setTerms(true); setShowTerms(false); }}>Accept terms</Button>}>
+        <div className="space-y-5">
+          {TERMS.map(([t, d], i) => (
+            <div key={t}>
+              <p className="text-sm font-medium text-foreground">{i + 1}. {t}</p>
+              <p className="mt-1 text-sm leading-relaxed text-foreground-muted">{d}</p>
+            </div>
+          ))}
+        </div>
+      </Modal>
+    </AuthLayout>
   );
 }

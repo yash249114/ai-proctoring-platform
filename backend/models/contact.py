@@ -1,13 +1,4 @@
-from datetime import datetime
-from beanie import Document
-from pydantic import Field
+"""Backward compatibility — re-export from app.models."""
+from app.models.contact import Contact
 
-class Contact(Document):
-    name: str
-    email: str
-    company: str
-    message: str
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-
-    class Settings:
-        name = "contacts"
+__all__ = ["Contact"]
