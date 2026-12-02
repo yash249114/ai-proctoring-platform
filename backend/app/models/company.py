@@ -6,8 +6,10 @@ from typing import Optional
 from beanie import Document
 from pydantic import Field
 
+from app.models.mfa import MFAFields
 
-class Company(Document):
+
+class Company(Document, MFAFields):
     company_name: str
     email: str
     hashed_password: str
@@ -22,6 +24,8 @@ class Company(Document):
     terms_accepted: bool = False
     assessment_count: int = 0
     active_students: int = 0
+    website: str = ""
+    industry: str = ""
 
     class Settings:
         name = "companies"

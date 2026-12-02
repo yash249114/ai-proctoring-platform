@@ -18,6 +18,7 @@ class TestAuthFlow:
                 "company_name": "E2E Corp",
                 "email": email,
                 "password": "StrongPass1!",
+                "confirm_password": "StrongPass1!",
                 "terms_accepted": True,
             },
         )
@@ -29,10 +30,8 @@ class TestAuthFlow:
             json={"email": email, "password": "StrongPass1!"},
         )
         assert login_resp.status_code == 200
-        data = login_resp.json()
-        assert "access_token" in data
-        assert data["role"] == "company"
-        assert data["company_id"] == company_id
+        assert login_resp.json()["mfa_setup_required"] is True
+        assert company_id
 
 
 @pytest.mark.e2e

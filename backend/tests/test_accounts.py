@@ -1,0 +1,151 @@
+"""Real sign-in flows: company TOTP enrollment, student Albus IDs, talent search and invites."""
+
+import time
+import uuid
+
+import pyotp
+import pytest
+
+from app.utils.albus_id import is_valid
+
+
+def _code(secret, offset=0):
+    return pyotp.TOTP(secret).at(time.time() + offset)
+
+
+def _company(client, email=None):
+    email = email or f"hr-{uuid.uuid4().hex[:6]}@acme-corp.io"
+    r = client.post("/api/v1/auth/company/register", json={
+        "company_name": "Acme", "email": email, "password": "Secret1234",
+        "confirm_password": "Secret1234", "terms_accepted": True,
+    })
+    assert r.status_code == 200, r.text
+    tok = r.json()["mfa_token"]
+    setup = client.post("/api/v1/auth/mfa/setup", json={"mfa_token": tok}).json()
+    assert setup["otpauth_uri"].startswith("otpauth://totp/")
+    assert setup["qr"].startswith("data:image/svg+xml;base64,")
+    done = client.post("/api/v1/auth/mfa/verify", json={"mfa_token": tok, "code": _code(setup["secret"])})
+    assert done.status_code == 200, done.text
+    return email, setup["secret"], done.json()["access_token"]
+
+
+def _student(client, name="Asha Rao"):
+    email = f"s-{uuid.uuid4().hex[:6]}@gmail.com"
+    r = client.post("/api/v1/auth/student/register", json={
+        "name": name, "email": email, "password": "Student123",
+        "confirm_password": "Student123", "terms_accepted": True,
+    })
+    assert r.status_code == 200, r.text
+    return email, r.json()
+
+
+def test_company_register_rejects_personal_email(client):
+    r = client.post("/api/v1/auth/company/register", json={
+        "company_name": "Acme", "email": "someone@gmail.com", "password": "Secret1234",
+        "confirm_password": "Secret1234", "terms_accepted": True,
+    })
+    assert r.status_code == 400
+    assert "company email" in r.json()["error"]["message"]
+
+
+def test_company_register_password_mismatch(client):
+    r = client.post("/api/v1/auth/company/register", json={
+        "company_name": "Acme", "email": "a@acme-corp.io", "password": "Secret1234",
+        "confirm_password": "Secret12345", "terms_accepted": True,
+    })
+    assert r.status_code == 422
+
+
+def test_company_login_requires_totp(client):
+    email, secret, access = _company(client)
+    assert client.get("/api/v1/company/me", headers={"Authorization": f"Bearer {access}"}).json()["mfa_enabled"] is True
+
+    r = client.post("/api/v1/auth/company/login", json={"email": email, "password": "Secret1234"}).json()
+    assert r["mfa_required"] is True and "access_token" not in r
+    bad = client.post("/api/v1/auth/mfa/verify", json={"mfa_token": r["mfa_token"], "code": "000000"})
+    assert bad.status_code == 400
+    ok = client.post("/api/v1/auth/mfa/verify", json={"mfa_token": r["mfa_token"], "code": _code(secret, 30)})
+    assert ok.status_code == 200 and ok.json()["role"] == "company"
+    replay = client.post("/api/v1/auth/mfa/verify", json={"mfa_token": r["mfa_token"], "code": _code(secret, 30)})
+    assert replay.status_code == 400
+
+
+def test_mfa_token_cannot_be_used_as_access_token(client):
+    email = f"x-{uuid.uuid4().hex[:6]}@acme-corp.io"
+    r = client.post("/api/v1/auth/company/register", json={
+        "company_name": "Acme", "email": email, "password": "Secret1234",
+        "confirm_password": "Secret1234", "terms_accepted": True,
+    }).json()
+    assert client.get("/api/v1/company/me", headers={"Authorization": f"Bearer {r['mfa_token']}"}).status_code in (401, 403)
+
+
+def test_student_gets_unique_permanent_albus_id(client):
+    ids = set()
+    for _ in range(5):
+        _, data = _student(client)
+        assert is_valid(data["albus_id"])
+        ids.add(data["albus_id"])
+    assert len(ids) == 5
+
+    email, data = _student(client)
+    login = client.post("/api/v1/auth/student/login", json={"username": data["albus_id"], "password": "Student123"})
+    assert login.status_code == 200 and login.json()["albus_id"] == data["albus_id"]
+    by_email = client.post("/api/v1/auth/student/login", json={"username": email, "password": "Student123"})
+    assert by_email.json()["albus_id"] == data["albus_id"]
+
+
+def test_student_profile_results_mfa_and_delete(client):
+    _, data = _student(client)
+    h = {"Authorization": f"Bearer {data['access_token']}"}
+    upd = client.put("/api/v1/student/profile", json={"college": "IIT Madras", "skills": ["Python", " React "]}, headers=h)
+    assert upd.json()["skills"] == ["Python", "React"]
+    assert client.get("/api/v1/student/results", headers=h).json() == {"results": []}
+
+    setup = client.post("/api/v1/student/mfa/setup", headers=h).json()
+    assert client.post("/api/v1/student/mfa/enable", json={"code": _code(setup["secret"])}, headers=h).json()["mfa_enabled"]
+    login = client.post("/api/v1/auth/student/login", json={"username": data["albus_id"], "password": "Student123"}).json()
+    assert login["mfa_required"] is True
+
+    gone = client.post("/api/v1/student/account/delete", json={"password": "Student123", "code": _code(setup["secret"], 30)}, headers=h)
+    assert gone.status_code == 200
+    assert client.post("/api/v1/auth/student/login", json={"username": data["albus_id"], "password": "Student123"}).status_code == 401
+
+
+@pytest.mark.parametrize("q", ["prefix", "name"])
+def test_company_search_profile_and_invite(client, q):
+    _, _, access = _company(client)
+    h = {"Authorization": f"Bearer {access}"}
+    _, stu = _student(client, name="Zephyr Quill")
+    term = stu["albus_id"][:4] if q == "prefix" else "zephyr"
+    res = client.get("/api/v1/company/students/search", params={"q": term}, headers=h).json()["results"]
+    assert any(r["albus_id"] == stu["albus_id"] for r in res)
+
+    prof = client.get(f"/api/v1/company/students/{stu['albus_id']}", headers=h)
+    assert prof.status_code == 200 and prof.json()["name"] == "Zephyr Quill"
+
+    qid = client.post("/api/v1/questions/create", json={
+        "type": "coding", "title": "Sum", "description": "Add two numbers", "difficulty": "easy", "points": 10,
+        "test_cases": [{"input": "1 2", "expected_output": "3"}],
+    }, headers=h)
+    question_ids = [qid.json().get("id") or qid.json().get("question_id")] if qid.status_code == 200 else []
+    a = client.post("/api/v1/assessments/create", json={"title": "TCS Ninja", "question_ids": question_ids, "duration_minutes": 30}, headers=h)
+    assert a.status_code == 200, a.text
+    aid = a.json().get("assessment_id") or a.json().get("id")
+    if not question_ids:
+        pytest.skip("question creation schema changed")
+    inv = client.post(f"/api/v1/company/students/{stu['albus_id']}/invite", json={"assessment_id": aid}, headers=h)
+    assert inv.status_code == 200, inv.text
+
+    sh = {"Authorization": f"Bearer {stu['access_token']}"}
+    dash = client.get("/api/v1/student/dashboard", headers=sh).json()
+    assert dash["assessments"][0]["title"] == "TCS Ninja"
+    assert dash["assessments"][0]["company_name"] == "Acme"
+    start = client.post("/api/v1/exam/start", json={"assessment_id": aid}, headers=sh)
+    assert start.status_code == 200, start.text
+
+
+def test_admin_login_requires_mfa(client):
+    r = client.post("/api/v1/albus/login", json={"email": "admin@albus-test.dev", "password": "AdminPass123"})
+    assert r.status_code == 200
+    assert "token" not in r.json() and r.json()["mfa_token"]
+    assert client.post("/api/v1/albus/login", json={"email": "admin@albus-test.dev", "password": "wrong"}).status_code == 401

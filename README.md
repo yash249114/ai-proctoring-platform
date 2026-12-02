@@ -34,6 +34,9 @@ Remote coding tests are easy to game and hard to grade. Albus closes both gaps: 
 | **LLM evaluation** | OpenRouter-backed review of correctness, complexity and style, blended with judge results. |
 | **Company workspace** | Create tests, invite candidates by email, track results and analytics dashboards. |
 | **Admin console** | Platform-wide oversight of companies, reports and contact requests. |
+| **Real sign-in** | Company sign-up with a company email, password confirmation and reCAPTCHA. TOTP two-factor (Google/Microsoft Authenticator, Authy) is required for companies and admins, optional for students. |
+| **Albus ID** | Every student gets a permanent, unique 10-character ID (a-z, 0-9). Companies search it, open the profile and send an assessment link by email. |
+| **AI assistant** | Streaming chat with several models (Llama, DeepSeek, Gemma, Mistral, Qwen) for students and recruiters. |
 | **Premium UI** | 3D WebGL welcome scene, motion-driven transitions, dark-first design system. |
 
 ## Architecture
@@ -77,6 +80,8 @@ cd frontend
 npm install
 npm run dev                   # http://localhost:5173
 ```
+
+All settings are listed in [`backend/.env.example`](backend/.env.example).
 
 Or run everything with Docker:
 

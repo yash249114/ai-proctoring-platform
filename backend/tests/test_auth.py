@@ -23,6 +23,7 @@ def test_company_register(client, _unique_email):
             "company_name": "New Corp",
             "email": _email(_unique_email, "new"),
             "password": "strongpass123",
+            "confirm_password": "strongpass123",
             "terms_accepted": True,
         },
     )
@@ -40,6 +41,7 @@ def test_company_register_duplicate_email(client, _unique_email):
             "company_name": "First Corp",
             "email": dup_email,
             "password": "strongpass123",
+            "confirm_password": "strongpass123",
             "terms_accepted": True,
         },
     )
@@ -49,6 +51,7 @@ def test_company_register_duplicate_email(client, _unique_email):
             "company_name": "Second Corp",
             "email": dup_email,
             "password": "strongpass123",
+            "confirm_password": "strongpass123",
             "terms_accepted": True,
         },
     )
@@ -63,6 +66,7 @@ def test_company_login(client, _unique_email):
             "company_name": "Login Corp",
             "email": login_email,
             "password": "strongpass123",
+            "confirm_password": "strongpass123",
             "terms_accepted": True,
         },
     )
@@ -72,9 +76,9 @@ def test_company_login(client, _unique_email):
     )
     assert resp.status_code == 200
     data = resp.json()
-    assert "access_token" in data
-    assert "refresh_token" in data
-    assert data["role"] == "company"
+    assert "access_token" not in data
+    assert data["mfa_setup_required"] is True
+    assert data["mfa_token"]
 
 
 def test_company_login_invalid_credentials(client):

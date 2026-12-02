@@ -8,6 +8,7 @@ export function errMsg(err, fallback = "Something went wrong") {
   if (Array.isArray(d?.detail)) return d.detail.map((x) => x.msg?.replace(/^Value error, /, "")).join(", ");
   if (typeof d?.message === "string") return d.message;
   if (typeof d?.error === "string") return d.error;
+  if (typeof d?.error?.message === "string") return d.error.message;
   if (err?.message === "Network Error") return "Can't reach the server. Check your connection.";
   return fallback;
 }

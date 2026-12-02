@@ -35,7 +35,7 @@ async def ws_endpoint(ws: WebSocket, session_id: str, token: str = Query("")):
         return
     try:
         payload = decode_token(token)
-        if is_token_expired(payload):
+        if is_token_expired(payload) or payload.get("type") in ("mfa", "refresh"):
             await ws.close(code=4001, reason="Token expired")
             return
     except Exception:

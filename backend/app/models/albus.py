@@ -2,8 +2,10 @@
 
 from beanie import Document
 
+from app.models.mfa import MFAFields
 
-class Albus(Document):
+
+class Albus(Document, MFAFields):
     email: str
     hashed_password: str
     role: str = "albus"

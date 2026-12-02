@@ -3,18 +3,12 @@
 from __future__ import annotations
 
 import logging
-import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Request
 
 from app.config import settings
-from app.core.auth import (
-    create_access_token,
-    create_refresh_token,
-    hash_password,
-    verify_password,
-)
+from app.core.auth import hash_password, verify_password
 from app.core.dependencies import CompanyAccess
 from app.core.exceptions import (
     BadRequestError,
@@ -25,174 +19,65 @@ from app.core.exceptions import (
 from app.models.company import Company
 from app.models.login_history import LoginHistory
 from app.models.user_session import UserSession
+from app.api.v1.routers.auth_mfa import mfa_challenge
+from app.core.issue import record_login
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
-    OTPRequest,
-    OTPVerifyRequest,
     RegisterRequest,
     ResetPasswordRequest,
     SessionInfo,
 )
 from app.utils.audit import log_auth_event
 from app.utils.captcha import verify_captcha
-from app.utils.device import detect_device
-from app.utils.otp_service import request_otp, verify_otp
+from app.utils.email_domains import is_work_email
 from app.utils.password_reset import generate_reset_token, get_reset_expiry, is_reset_token_expired
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Company"])
 
 
-async def _record_login(
-    email: str, role: str, success: bool, request: Request, reason: str = "",
-) -> None:
-    ip = request.client.host if request.client else ""
-    ua = request.headers.get("user-agent", "")
-    await LoginHistory(
-        email=email,
-        role=role,
-        success=success,
-        ip_address=ip,
-        user_agent=ua,
-        device=detect_device(ua),
-        failure_reason=reason,
-    ).insert()
-
-
-async def _create_session(email: str, role: str, device: str, ip: str) -> str:
-    jti = str(uuid.uuid4())
-    await UserSession(
-        email=email,
-        role=role,
-        token_jti=jti,
-        device=device,
-        ip_address=ip,
-    ).insert()
-    return jti
-
-
 @router.post("/auth/company/register")
 async def register(body: RegisterRequest, request: Request):
     await verify_captcha(body.captcha_token)
+    email = body.email.lower().strip()
+    if settings.BLOCK_FREE_EMAIL_DOMAINS and not is_work_email(email):
+        raise BadRequestError("Use your company email address. Personal mailboxes (Gmail, Outlook, Yahoo…) are not accepted.")
+    if not body.terms_accepted:
+        raise BadRequestError("Please accept the terms of service")
 
-    existing = await Company.find_one(Company.email == body.email)
-    if existing:
+    if await Company.find_one(Company.email == email):
         raise ConflictError("A company with this email already exists")
 
     company = Company(
-        company_name=body.company_name,
-        email=body.email,
+        company_name=body.company_name.strip(),
+        email=email,
         hashed_password=hash_password(body.password),
         terms_accepted=True,
-        is_verified=True,
-        is_email_verified=True,
     )
     await company.insert()
-    log_auth_event("company_register", body.email, "company", True)
-    await _record_login(body.email, "company", True, request)
+    log_auth_event("company_register", email, "company", True)
 
-    return {"message": "Registration successful", "company_id": str(company.id)}
+    return {
+        "message": "Registration successful",
+        "company_id": str(company.id),
+        **mfa_challenge("company", company, remember=True),
+    }
 
 
 @router.post("/auth/company/login")
 async def login(body: LoginRequest, request: Request):
     await verify_captcha(body.captcha_token)
+    email = body.email.lower().strip()
 
-    company = await Company.find_one(Company.email == body.email)
+    company = await Company.find_one(Company.email == email)
     if not company or not verify_password(body.password, company.hashed_password):
-        log_auth_event("company_login", body.email, "company", False, failure_reason="Invalid credentials")
-        await _record_login(body.email, "company", False, request, "Invalid credentials")
+        log_auth_event("company_login", email, "company", False, failure_reason="Invalid credentials")
+        await record_login(email, "company", False, request, "Invalid credentials")
         raise UnauthorizedError("Invalid credentials")
 
-    ip = request.client.host if request.client else ""
-    ua = request.headers.get("user-agent", "")
-    device = detect_device(ua)
-    session_id = await _create_session(body.email, "company", device, ip)
-
-    extra = {
-        "company_id": str(company.id),
-        "company_name": company.company_name,
-        "jti": session_id,
-        "device": device,
-    }
-    if body.remember_me:
-        extra["exp"] = datetime.now(timezone.utc) + timedelta(days=settings.REMEMBER_ME_DAYS)
-
-    access = create_access_token(subject=company.email, role="company", extra=extra)
-    refresh = create_refresh_token(subject=company.email, role="company")
-    log_auth_event("company_login", body.email, "company", True)
-    await _record_login(body.email, "company", True, request)
-
-    return {
-        "access_token": access,
-        "refresh_token": refresh,
-        "token_type": "bearer",
-        "role": "company",
-        "company_id": str(company.id),
-        "company_name": company.company_name,
-        "email": company.email,
-        "session_id": session_id,
-    }
-
-
-@router.post("/auth/company/otp-request")
-async def request_login_otp(body: OTPRequest, request: Request):
-    await verify_captcha(body.captcha_token)
-
-    company = await Company.find_one(Company.email == body.email)
-    if not company:
-        raise NotFoundError("Company", body.email)
-
-    otp = await request_otp(body.email, body.purpose)
-    log_auth_event("otp_request", body.email, "company", True)
-
-    from app.services.email_service import send_email
-    await send_email(
-        to=body.email,
-        subject="Your Login OTP",
-        body=f"Your OTP is: {otp.otp_code}\nExpires in {settings.OTP_EXPIRY_SECONDS // 60} minutes.",
-    )
-
-    return {"message": "OTP sent", "expires_in": settings.OTP_EXPIRY_SECONDS}
-
-
-@router.post("/auth/company/otp-verify")
-async def verify_login_otp(body: OTPVerifyRequest, request: Request):
-    await verify_otp(body.email, body.purpose, body.otp_code)
-
-    company = await Company.find_one(Company.email == body.email)
-    if not company:
-        raise NotFoundError("Company", body.email)
-
-    ip = request.client.host if request.client else ""
-    ua = request.headers.get("user-agent", "")
-    device = detect_device(ua)
-    session_id = await _create_session(body.email, "company", device, ip)
-
-    extra = {
-        "company_id": str(company.id),
-        "company_name": company.company_name,
-        "jti": session_id,
-        "auth_method": "otp",
-        "device": device,
-    }
-
-    access = create_access_token(subject=company.email, role="company", extra=extra)
-    refresh = create_refresh_token(subject=company.email, role="company")
-    log_auth_event("company_otp_login", body.email, "company", True)
-    await _record_login(body.email, "company", True, request)
-
-    return {
-        "access_token": access,
-        "refresh_token": refresh,
-        "token_type": "bearer",
-        "role": "company",
-        "company_id": str(company.id),
-        "company_name": company.company_name,
-        "email": company.email,
-        "session_id": session_id,
-    }
+    log_auth_event("company_login_password", email, "company", True)
+    return mfa_challenge("company", company, remember=body.remember_me)
 
 
 @router.post("/auth/company/forgot-password")
@@ -250,6 +135,7 @@ async def get_company_profile(payload: CompanyAccess):
         "is_verified": company.is_verified,
         "assessment_count": company.assessment_count,
         "active_students": company.active_students,
+        "mfa_enabled": company.totp_enabled,
     }
 
 

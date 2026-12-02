@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Building2, Lock, Mail } from "lucide-react";
 import { motion } from "framer-motion";
@@ -9,6 +9,11 @@ import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
 import { Checkbox, Input } from "../components/ui/Input";
 import { cn, errMsg } from "../lib/cn";
+import Recaptcha from "../components/auth/Recaptcha";
+import MfaStep from "../components/auth/MfaStep";
+
+const FREE = ["gmail.com","googlemail.com","yahoo.com","yahoo.co.in","outlook.com","hotmail.com","live.com","icloud.com","aol.com","proton.me","protonmail.com","rediffmail.com","zoho.com","gmx.com","yandex.com","mail.com"];
+const personal = (e) => FREE.includes(e.split("@")[1]?.toLowerCase().trim());
 
 function strength(pw) {
   let s = 0;
@@ -36,32 +41,51 @@ export default function CompanyRegister() {
   const [showTerms, setShowTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [captcha, setCaptcha] = useState(null);
+  const [mfa, setMfa] = useState(null);
+  const captchaRef = useRef(null);
   const s = useMemo(() => strength(form.password), [form.password]);
   const mismatch = form.confirm && form.confirm !== form.password;
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (form.password.length < 8) return setError("Password must be at least 8 characters.");
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) return setError("Password needs 8+ characters with letters and numbers.");
     if (mismatch) return setError("Passwords do not match.");
+    if (personal(form.email)) return setError("Use your company email address, not a personal mailbox.");
     if (!terms) return setError("Please accept the terms to continue.");
+    if (!captcha) return setError("Please confirm you're not a robot.");
     setLoading(true);
     try {
-      await api.post("/auth/company/register", {
+      const { data } = await api.post("/auth/company/register", {
         company_name: form.company_name.trim(),
         email: form.email.trim(),
         password: form.password,
+        confirm_password: form.confirm,
         terms_accepted: true,
+        captcha_token: captcha === "disabled" ? null : captcha,
       });
-      const { data } = await api.post("/auth/company/login", { email: form.email.trim(), password: form.password, remember_me: true });
-      await login(data.access_token, "company", { company_id: data.company_id, company_name: data.company_name, email: data.email });
-      navigate("/company/dashboard", { replace: true });
+      setMfa(data.mfa_token);
     } catch (err) {
       setError(errMsg(err, "Registration failed"));
+      captchaRef.current?.reset();
     } finally {
       setLoading(false);
     }
   };
+
+  const finish = async (data) => {
+    await login(data.access_token, "company", { company_id: data.company_id, company_name: data.company_name, email: data.email });
+    navigate("/company/dashboard", { replace: true });
+  };
+
+  if (mfa) {
+    return (
+      <AuthLayout title="Secure your workspace" subtitle={`Workspace created for ${form.company_name}. One last step.`} back="/login">
+        <MfaStep mfaToken={mfa} mode="setup" onDone={finish} />
+      </AuthLayout>
+    );
+  }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -75,9 +99,10 @@ export default function CompanyRegister() {
       <form onSubmit={submit} className="space-y-4">
         <FormError>{error}</FormError>
         <Input label="Company name" icon={Building2} placeholder="Acme Inc." required autoFocus value={form.company_name} onChange={set("company_name")} />
-        <Input label="Work email" type="email" icon={Mail} placeholder="you@company.com" autoComplete="email" required value={form.email} onChange={set("email")} />
+        <Input label="Company email" type="email" icon={Mail} placeholder="you@company.com" autoComplete="email" required value={form.email} onChange={set("email")}
+          error={form.email.includes("@") && personal(form.email) ? "Personal mailboxes aren't accepted. Use your company domain." : ""} hint="We verify your organisation by its email domain." />
         <div>
-          <Input label="Password" type="password" icon={Lock} placeholder="At least 8 characters" autoComplete="new-password" required value={form.password} onChange={set("password")} />
+          <Input label="Password" type="password" icon={Lock} placeholder="8+ characters, letters and numbers" autoComplete="new-password" required value={form.password} onChange={set("password")} />
           {form.password && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-2 flex items-center gap-2">
               <div className="flex flex-1 gap-1">
@@ -94,6 +119,7 @@ export default function CompanyRegister() {
           <Checkbox checked={terms} onChange={setTerms} label="I agree to the" />
           <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-foreground underline-offset-4 hover:underline">terms of service</button>
         </div>
+        <Recaptcha ref={captchaRef} onChange={setCaptcha} />
         <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Create workspace</Button>
       </form>
 

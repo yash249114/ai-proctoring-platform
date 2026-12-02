@@ -19,6 +19,7 @@ from app.models.assessment import Assessment
 from app.models.company import Company
 from app.models.question import Question
 from app.models.student import Student
+from app.utils.albus_id import issue_albus_id
 from app.schemas.assessment import (
     CreateAssessmentRequest,
     SendAssessmentRequest,
@@ -149,6 +150,8 @@ async def send_assessment(assessment_id: str, body: SendAssessmentRequest, paylo
                 company_id=company_id, assigned_assessments=[assessment_id],
             )
             await student.insert()
+            student.albus_id = await issue_albus_id(str(student.id))
+            await student.save()
         company = await Company.get(ObjectId(company_id))
         if company:
             company.active_students = await Student.find(Student.company_id == company_id).count()

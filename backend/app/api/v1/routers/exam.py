@@ -14,6 +14,7 @@ from app.core.exceptions import BadRequestError, ForbiddenError, NotFoundError
 from app.models.assessment import Assessment
 from app.models.question import Question
 from app.models.session import ExamSession
+from app.models.student import Student
 from app.models.submission import Submission
 from app.schemas.exam import DisqualifyRequest, StartExamRequest, SubmitExamRequest
 from app.services.question_view import candidate_view
@@ -74,8 +75,14 @@ async def start_exam(body: StartExamRequest, payload: StudentAccess):
         assessment = None
     if not assessment:
         raise NotFoundError("Assessment", body.assessment_id)
-    if assessment.company_id != payload.get("company_id"):
+    try:
+        student = await Student.get(student_id) if student_id else None
+    except Exception:  # noqa: BLE001
+        student = None
+    if not student or body.assessment_id not in student.assigned_assessments:
         raise ForbiddenError("Assessment not assigned to you")
+    if assessment.status != "active":
+        raise BadRequestError("This assessment is not open yet")
 
     previous = await ExamSession.find_one(
         ExamSession.student_id == student_id,

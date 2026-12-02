@@ -17,6 +17,10 @@ import {
   Library,
   ShieldCheck,
   Building2,
+  Search,
+  Sparkles,
+  Trophy,
+  UserRound,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
@@ -26,7 +30,7 @@ import { cn } from "../../lib/cn";
 const roleConfig = {
   albus: {
     label: "Platform admin",
-    sections: [{ title: "Platform", items: [{ to: "/albus/dashboard", label: "Overview", icon: ShieldCheck }] }],
+    sections: [{ title: "Platform", items: [{ to: "/albus/dashboard", label: "Overview", icon: ShieldCheck }, { to: "/assistant", label: "AI assistant", icon: Sparkles }] }],
   },
   company: {
     label: "Workspace",
@@ -36,9 +40,11 @@ const roleConfig = {
         title: "Workspace",
         items: [
           { to: "/company/dashboard", label: "Overview", icon: LayoutDashboard },
+          { to: "/company/students", label: "Find students", icon: Search },
           { to: "/company/questions", label: "Question bank", icon: Library, match: ["/company/questions/create"] },
           { to: "/company/analytics", label: "Analytics", icon: BarChart3 },
           { to: "/company/ai-dashboard", label: "AI insights", icon: Brain },
+          { to: "/assistant", label: "AI assistant", icon: Sparkles },
         ],
       },
       {
@@ -51,8 +57,16 @@ const roleConfig = {
     ],
   },
   student: {
-    label: "Candidate",
-    sections: [{ title: "Candidate", items: [{ to: "/student/dashboard", label: "My assessments", icon: LayoutDashboard }] }],
+    label: "Student",
+    sections: [{
+      title: "Student",
+      items: [
+        { to: "/student/dashboard", label: "Live exams", icon: LayoutDashboard },
+        { to: "/student/results", label: "Results", icon: Trophy },
+        { to: "/student/profile", label: "Profile", icon: UserRound },
+        { to: "/assistant", label: "AI assistant", icon: Sparkles },
+      ],
+    }],
   },
 };
 
@@ -64,7 +78,11 @@ const titles = {
   "/company/questions": "Question bank",
   "/company/questions/create": "New question",
   "/company/assessments/create": "New assessment",
-  "/student/dashboard": "My assessments",
+  "/student/dashboard": "Live exams",
+  "/student/results": "Results",
+  "/student/profile": "Profile",
+  "/company/students": "Find students",
+  "/assistant": "AI assistant",
 };
 
 function NavItem({ item, onNavigate }) {
@@ -174,7 +192,7 @@ function Sidebar({ config, user, onNavigate, onLogout }) {
         ))}
       </nav>
       <div className="border-t border-border p-2">
-        <UserMenu name={name} sub={user?.email || config.label} initials={initials || "U"} onLogout={onLogout} />
+        <UserMenu name={name} sub={user?.albus_id ? `ID ${user.albus_id}` : user?.email || config.label} initials={initials || "U"} onLogout={onLogout} />
       </div>
     </div>
   );

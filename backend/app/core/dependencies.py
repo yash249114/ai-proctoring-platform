@@ -26,6 +26,8 @@ def get_token_payload(
         raise UnauthorizedError("Invalid or expired token") from None
     if is_token_expired(payload):
         raise UnauthorizedError("Token has expired")
+    if payload.get("type") in ("mfa", "refresh"):
+        raise UnauthorizedError("Invalid token type")
     return payload
 
 

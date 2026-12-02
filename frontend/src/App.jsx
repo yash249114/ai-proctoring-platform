@@ -31,6 +31,12 @@ const StudentLogin = lazy(() => import("./pages/StudentLogin"));
 const StudentDashboard = lazy(() => import("./pages/StudentDashboard"));
 const ExamPage = lazy(() => import("./pages/ExamPage"));
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
+const StudentRegister = lazy(() => import("./pages/StudentRegister"));
+const StudentResults = lazy(() => import("./pages/StudentResults"));
+const StudentProfile = lazy(() => import("./pages/StudentProfile"));
+const TalentSearch = lazy(() => import("./pages/TalentSearch"));
+const TalentProfile = lazy(() => import("./pages/TalentProfile"));
+const Assistant = lazy(() => import("./pages/Assistant"));
 
 const SuspenseWrapper = ({ children }) => (
   <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center"><PageSkeleton /></div>}>
@@ -85,7 +91,24 @@ export default function App() {
                 <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><AnalyticsPage /></ProtectedRoute></SuspenseWrapper>
               } />
 
+              <Route path="/company/students" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><TalentSearch /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/company/students/:albusId" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company"]}><TalentProfile /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/assistant" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["company", "student", "albus"]}><Assistant /></ProtectedRoute></SuspenseWrapper>
+              } />
+
               <Route path="/student/login" element={<SuspenseWrapper><StudentLogin /></SuspenseWrapper>} />
+              <Route path="/student/register" element={<SuspenseWrapper><StudentRegister /></SuspenseWrapper>} />
+              <Route path="/student/results" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><StudentResults /></ProtectedRoute></SuspenseWrapper>
+              } />
+              <Route path="/student/profile" element={
+                <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><StudentProfile /></ProtectedRoute></SuspenseWrapper>
+              } />
               <Route path="/student/dashboard" element={
                 <SuspenseWrapper><ProtectedRoute allowedRoles={["student"]}><StudentDashboard /></ProtectedRoute></SuspenseWrapper>
               } />

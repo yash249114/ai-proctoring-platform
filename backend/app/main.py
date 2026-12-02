@@ -27,7 +27,7 @@ from app.api.v1.routers import platform as v1_platform_router
 # ── Cache, scheduler ──
 from app.cache.redis import RedisCache
 from app.config import settings
-from app.core.auth import hash_password
+from app.core.auth import hash_password, verify_password
 from app.core.exceptions import (
     AppError,
     app_error_handler,
@@ -50,10 +50,30 @@ from app.models.user_session import UserSession
 from app.storage.base import storage
 from app.workers.tasks import start_scheduler, stop_scheduler
 
-# ── Legacy router (no v1 equivalent yet) ──
-from routers import albus_auth as legacy_albus_auth
+from app.api.v1.routers import auth_mfa as v1_auth_mfa_router
+from app.api.v1.routers import chat as v1_chat_router
+from app.api.v1.routers import talent as v1_talent_router
+from app.models.albus_id import AlbusIdRecord
+from app.models.invitation import Invitation
 
 logger = logging.getLogger("albus")
+
+
+async def sync_admin() -> None:
+    email = settings.ALBUS_EMAIL.lower().strip()
+    if not email or len(settings.ALBUS_PASSWORD) < 8:
+        logger.warning("ALBUS_EMAIL/ALBUS_PASSWORD not set (min 8 chars) — admin sign-in disabled")
+        return
+    admin = await Albus.find_one(Albus.email == email)
+    if not admin:
+        await Albus(email=email, hashed_password=hash_password(settings.ALBUS_PASSWORD)).insert()
+        logger.info("Created Albus admin %s", email)
+    elif not verify_password(settings.ALBUS_PASSWORD, admin.hashed_password):
+        admin.hashed_password = hash_password(settings.ALBUS_PASSWORD)
+        await admin.save()
+        logger.info("Updated Albus admin password from environment")
+    # Remove any other (old/demo) admin accounts
+    await Albus.find(Albus.email != email).delete()
 
 
 @asynccontextmanager
@@ -69,23 +89,13 @@ async def lifespan(app: FastAPI):
         document_models=[
             Albus, Company, Student, Question, Assessment,
             ExamSession, Submission, Contact, Report,
-            OTP, LoginHistory, UserSession,
+            OTP, LoginHistory, UserSession, AlbusIdRecord, Invitation,
         ],
     )
     logger.info("Beanie initialised with 9 document models.")
 
-    # ── Seed super admin if not exists ──
-    existing = await Albus.find_one(Albus.email == settings.ALBUS_EMAIL)
-    if not existing:
-        admin = Albus(
-            email=settings.ALBUS_EMAIL,
-            hashed_password=hash_password(settings.ALBUS_PASSWORD),
-            role="albus",
-        )
-        await admin.insert()
-        logger.info("Seeded Albus admin: %s", settings.ALBUS_EMAIL)
-    else:
-        logger.info("Albus admin already exists: %s", settings.ALBUS_EMAIL)
+    # ── Super admin comes only from ALBUS_EMAIL / ALBUS_PASSWORD (env is the source of truth) ──
+    await sync_admin()
 
     # ── Redis cache warmup ──
     try:
@@ -114,7 +124,7 @@ app = FastAPI(
 # ── CORS ──
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -130,9 +140,6 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 # ── Storage ──
 logger.info("Storage backend: %s", type(storage).__name__)
 
-# ── Legacy router ──
-app.include_router(legacy_albus_auth.router)
-
 # ── Admin portal (no /api/v1 prefix — separate from public) ──
 app.include_router(admin_router.router)
 
@@ -147,6 +154,9 @@ app.include_router(v1_ws_router.router, prefix="/api/v1")
 app.include_router(v1_execute_router.router, prefix="/api/v1")
 app.include_router(v1_insights_router.router, prefix="/api/v1")
 app.include_router(v1_platform_router.router, prefix="/api/v1")
+app.include_router(v1_auth_mfa_router.router, prefix="/api/v1")
+app.include_router(v1_talent_router.router, prefix="/api/v1")
+app.include_router(v1_chat_router.router, prefix="/api/v1")
 
 
 @app.get("/")

@@ -34,9 +34,13 @@ function AssessmentCard({ a, i, onStart, onResults }) {
         <div className="tilt-pop flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-overlay text-accent transition-transform duration-500 group-hover:scale-110">
           <FileText size={18} />
         </div>
-        <StatusBadge status={a.attempt_status} />
+        <div className="flex items-center gap-1.5">
+          {a.live && !done && <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400 ring-1 ring-inset ring-red-500/20"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />Live</span>}
+          <StatusBadge status={a.attempt_status} />
+        </div>
       </div>
-      <h3 className="mt-4 text-base font-semibold text-foreground">{a.title}</h3>
+      {a.company_name && <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.12em] text-accent">{a.company_name}</p>}
+      <h3 className={cn("text-base font-semibold text-foreground", a.company_name ? "mt-1" : "mt-4")}>{a.title}</h3>
       <p className="mt-1 line-clamp-2 min-h-[40px] text-sm text-foreground-muted">{a.description || "Technical assessment"}</p>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-foreground-subtle">
         <span className="flex items-center gap-1.5"><Clock size={13} /> {a.duration_minutes} min</span>
@@ -64,7 +68,7 @@ function AssessmentCard({ a, i, onStart, onResults }) {
         ) : (
           <>
             <span className="text-xs text-foreground-subtle">{a.attempt_status === "in_progress" ? "Your progress is saved" : "One attempt only"}</span>
-            <Button size="sm" icon={a.attempt_status === "in_progress" ? RotateCcw : Play} onClick={() => onStart(a)}>
+            <Button size="sm" disabled={!a.live && a.attempt_status !== "in_progress"} icon={a.attempt_status === "in_progress" ? RotateCcw : Play} onClick={() => onStart(a)}>
               {a.attempt_status === "in_progress" ? "Resume" : "Start"}
             </Button>
           </>
@@ -108,21 +112,22 @@ export default function StudentDashboard() {
   return (
     <DashboardLayout>
       <PageHeader scene="orb"
-        eyebrow={data?.company_name ? `Invited by ${data.company_name}` : "Candidate"}
-        title={data ? `Hi ${data.student_name?.split(" ")[0] || "there"}` : "My assessments"}
-        description="Each assessment can be attempted once. Make sure you're in a quiet place with a working webcam."
+        eyebrow={data?.albus_id ? `Albus ID · ${data.albus_id}` : "Student"}
+        title={data ? `Hi ${data.student_name?.split(" ")[0] || "there"}` : "Live exams"}
+        description="Exams companies send you appear here. Each can be attempted once, with your webcam on."
+        actions={<><Button size="sm" variant="secondary" icon={Trophy} onClick={() => navigate("/student/results")}>My results</Button><Button size="sm" variant="ghost" onClick={() => navigate("/student/profile")}>Edit profile</Button></>}
       />
       {error && <Card className="mb-6 text-sm text-red-400">{error}</Card>}
 
       {loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <CardSkeleton key={i} />)}</div>
       ) : list.length === 0 ? (
-        <Card><EmptyState icon={Inbox} title="No assessments assigned" description="When a company invites you, the assessment will appear here." /></Card>
+        <Card><EmptyState icon={Inbox} title="No exams yet" description={`Share your Albus ID${data?.albus_id ? ` (${data.albus_id})` : ""} with recruiters. When a company sends you an exam, it shows up here and in your email.`} action={<Button size="sm" variant="secondary" onClick={() => navigate("/student/profile")}>Complete your profile</Button>} /></Card>
       ) : (
         <div className="space-y-10">
           {open.length > 0 && (
             <section>
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-medium text-foreground-muted"><Play size={14} /> Ready to take <span className="font-mono text-foreground-subtle">{open.length}</span></h2>
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-medium text-foreground-muted"><Play size={14} /> Live and upcoming <span className="font-mono text-foreground-subtle">{open.length}</span></h2>
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {open.map((a, i) => <AssessmentCard key={a.id} a={a} i={i} onStart={onStart} onResults={() => {}} />)}
               </div>

@@ -56,26 +56,18 @@ class TestAPIEndpoints:
     """Full API endpoint testing with real FastAPI test client."""
 
     @pytest.mark.asyncio
-    async def test_health_endpoint(self):
+    def test_health_endpoint(self, client):
         """Root endpoint returns status."""
-        from fastapi.testclient import TestClient
-
-        from app.main import app
-
-        with TestClient(app) as client:
+        if True:
             resp = client.get("/")
             assert resp.status_code == 200
             data = resp.json()
             assert data["status"] == "running"
 
     @pytest.mark.asyncio
-    async def test_cors_headers(self):
+    def test_cors_headers(self, client):
         """CORS headers are present in responses."""
-        from fastapi.testclient import TestClient
-
-        from app.main import app
-
-        with TestClient(app) as client:
+        if True:
             resp = client.options(
                 "/",
                 headers={

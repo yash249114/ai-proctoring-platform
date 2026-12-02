@@ -6,7 +6,7 @@ import useSpotlight from "../hooks/useSpotlight";
 
 const options = [
   { icon: Building2, title: "Company", desc: "Create assessments, manage candidates and review scored results.", path: "/company/login", cta: "Sign in as company", tone: "from-violet-500/20" },
-  { icon: GraduationCap, title: "Candidate", desc: "Take an assessment you were invited to with your candidate ID.", path: "/student/login", cta: "Sign in as candidate", tone: "from-sky-500/20" },
+  { icon: GraduationCap, title: "Student", desc: "Your Albus ID, live exams, results and profile in one place.", path: "/student/login", cta: "Sign in as student", tone: "from-sky-500/20" },
   { icon: ShieldCheck, title: "Platform admin", desc: "Verify workspaces and monitor platform health.", path: "/albus/login", cta: "Admin sign in", tone: "from-emerald-500/20" },
 ];
 
@@ -55,7 +55,8 @@ export default function LoginSelector() {
             {options.map((o, i) => <Option key={o.title} o={o} i={i} />)}
           </div>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }} className="mt-10 text-center text-[13px] text-foreground-muted">
-            Hiring for the first time? <Link to="/company/register" className="font-medium text-foreground underline-offset-4 hover:underline">Create a free workspace</Link>
+            New here? <Link to="/student/register" className="font-medium text-foreground underline-offset-4 hover:underline">Create a student account</Link>
+            {" "}or{" "}<Link to="/company/register" className="font-medium text-foreground underline-offset-4 hover:underline">register your company</Link>
           </motion.p>
         </div>
       </div>

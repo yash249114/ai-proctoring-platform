@@ -16,6 +16,7 @@ def _assessment(company_id="c1"):
     a.duration_minutes = 60
     a.question_ids = []
     a.company_id = company_id
+    a.status = "active"
     return a
 
 
@@ -36,6 +37,12 @@ def _session(**kw):
     return s
 
 
+def _student(assigned=(VALID_OID,)):
+    st = MagicMock()
+    st.assigned_assessments = list(assigned)
+    return st
+
+
 def _h(auth):
     return {"Authorization": auth["Authorization"]}
 
@@ -44,6 +51,7 @@ class TestExamSession:
     @pytest.mark.unit
     def test_start_exam_success(self, client, auth_student, mock_mongo):
         with patch(f"{M}.Assessment.get", new_callable=AsyncMock, return_value=_assessment()), \
+             patch(f"{M}.Student.get", new_callable=AsyncMock, return_value=_student()), \
              patch(f"{M}.ExamSession.find_one", new_callable=AsyncMock, return_value=None), \
              patch(f"{M}.ExamSession.insert", new_callable=AsyncMock):
             resp = client.post("/api/v1/exam/start", json={"assessment_id": VALID_OID}, headers=_h(auth_student))
@@ -55,13 +63,15 @@ class TestExamSession:
 
     @pytest.mark.unit
     def test_start_exam_other_company_forbidden(self, client, auth_student, mock_mongo):
-        with patch(f"{M}.Assessment.get", new_callable=AsyncMock, return_value=_assessment("other")):
+        with patch(f"{M}.Assessment.get", new_callable=AsyncMock, return_value=_assessment("other")), \
+             patch(f"{M}.Student.get", new_callable=AsyncMock, return_value=_student(assigned=())):
             resp = client.post("/api/v1/exam/start", json={"assessment_id": VALID_OID}, headers=_h(auth_student))
         assert resp.status_code == 403
 
     @pytest.mark.unit
     def test_start_exam_resume_existing(self, client, auth_student, mock_mongo):
         with patch(f"{M}.Assessment.get", new_callable=AsyncMock, return_value=_assessment()), \
+             patch(f"{M}.Student.get", new_callable=AsyncMock, return_value=_student()), \
              patch(f"{M}.ExamSession.find_one", new_callable=AsyncMock, return_value=_session()):
             resp = client.post("/api/v1/exam/start", json={"assessment_id": VALID_OID}, headers=_h(auth_student))
         assert resp.status_code == 200
@@ -70,6 +80,7 @@ class TestExamSession:
     @pytest.mark.unit
     def test_start_exam_completed_rejected(self, client, auth_student, mock_mongo):
         with patch(f"{M}.Assessment.get", new_callable=AsyncMock, return_value=_assessment()), \
+             patch(f"{M}.Student.get", new_callable=AsyncMock, return_value=_student()), \
              patch(f"{M}.ExamSession.find_one", new_callable=AsyncMock, return_value=_session(status="submitted")):
             resp = client.post("/api/v1/exam/start", json={"assessment_id": VALID_OID}, headers=_h(auth_student))
         assert resp.status_code == 400
