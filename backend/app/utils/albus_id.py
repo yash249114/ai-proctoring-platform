@@ -1,0 +1,41 @@
+"""Albus ID generation — 10 chars of a-z and 0-9, always containing both a letter and a digit."""
+
+import secrets
+import string
+
+from pymongo.errors import DuplicateKeyError
+
+from app.models.albus_id import AlbusIdRecord
+
+ALPHABET = string.ascii_lowercase + string.digits
+LENGTH = 10
+
+
+def _candidate() -> str:
+    while True:
+        s = "".join(secrets.choice(ALPHABET) for _ in range(LENGTH))
+        if any(c.isalpha() for c in s) and any(c.isdigit() for c in s):
+            return s
+
+
+def is_valid(albus_id: str) -> bool:
+    return (
+        len(albus_id) == LENGTH
+        and all(c in ALPHABET for c in albus_id)
+        and any(c.isalpha() for c in albus_id)
+        and any(c.isdigit() for c in albus_id)
+    )
+
+
+async def issue_albus_id(student_id: str) -> str:
+    """Reserve a never-before-used ID. The unique index on the registry makes this race-safe."""
+    for _ in range(20):
+        candidate = _candidate()
+        if await AlbusIdRecord.find_one(AlbusIdRecord.albus_id == candidate):
+            continue
+        try:
+            await AlbusIdRecord(albus_id=candidate, student_id=student_id).insert()
+            return candidate
+        except DuplicateKeyError:
+            continue
+    raise RuntimeError("Could not allocate a unique Albus ID")

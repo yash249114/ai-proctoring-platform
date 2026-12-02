@@ -28,7 +28,7 @@ async def dashboard(payload: CompanyAccess):
     assessments = await Assessment.find(Assessment.company_id == cid).sort(-Assessment.created_at).to_list()
     questions = await Question.find(Question.company_id == cid).sort(-Question.created_at).to_list()
     submissions = await Submission.find(Submission.company_id == cid).sort(-Submission.submitted_at).to_list()
-    students = await Student.find(Student.company_id == cid).to_list()
+    students = await Student.find({"$or": [{"company_id": cid}, {"linked_companies": cid}]}).to_list()
     active_sessions = await ExamSession.find(ExamSession.company_id == cid, ExamSession.status == "active").count()
     names = {str(s.id): s.name for s in students}
     titles = {str(a.id): a.title for a in assessments}
@@ -115,7 +115,7 @@ async def results(assessment_id: str, payload: CompanyAccess):
             st = None
         if st:
             students[sid] = st
-    assigned = await Student.find(Student.company_id == cid).to_list()
+    assigned = await Student.find({"$or": [{"company_id": cid}, {"linked_companies": cid}]}).to_list()
     assigned_count = sum(1 for s in assigned if assessment_id in s.assigned_assessments)
 
     rows = []
@@ -172,7 +172,7 @@ async def analytics(payload: CompanyAccess):
     sessions = await ExamSession.find(ExamSession.company_id == cid).to_list()
     questions = {str(q.id): q for q in await Question.find(Question.company_id == cid).to_list()}
     assessments = {str(a.id): a for a in await Assessment.find(Assessment.company_id == cid).to_list()}
-    students = {str(s.id): s for s in await Student.find(Student.company_id == cid).to_list()}
+    students = {str(s.id): s for s in await Student.find({"$or": [{"company_id": cid}, {"linked_companies": cid}]}).to_list()}
 
     # Submissions per day (last 14 days)
     today = dt.now(tz.utc).date()

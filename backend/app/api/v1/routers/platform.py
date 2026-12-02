@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from bson import ObjectId
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, EmailStr, Field
 
-from app.core.auth import create_access_token, verify_password
+from app.api.v1.routers.auth_mfa import mfa_challenge
+from app.core.auth import verify_password
+from app.core.issue import record_login
+from app.utils.captcha import verify_captcha
 from app.core.dependencies import AlbusAccess
 from app.core.exceptions import NotFoundError, UnauthorizedError
 from app.models.albus import Albus
@@ -24,6 +27,7 @@ router = APIRouter(tags=["Platform"])
 class AlbusLogin(BaseModel):
     email: str
     password: str
+    captcha_token: str | None = None
 
 
 class ContactBody(BaseModel):
@@ -40,12 +44,14 @@ class ReportBody(BaseModel):
 
 
 @router.post("/albus/login")
-async def albus_login(body: AlbusLogin):
-    albus = await Albus.find_one(Albus.email == body.email)
+async def albus_login(body: AlbusLogin, request: Request):
+    await verify_captcha(body.captcha_token)
+    email = body.email.lower().strip()
+    albus = await Albus.find_one(Albus.email == email)
     if not albus or not verify_password(body.password, albus.hashed_password):
+        await record_login(email, "albus", False, request, "Invalid credentials")
         raise UnauthorizedError("Invalid credentials")
-    token = create_access_token(subject=albus.email, role="albus")
-    return {"token": token, "role": "albus", "email": albus.email}
+    return mfa_challenge("albus", albus)
 
 
 @router.get("/albus/me")
@@ -77,7 +83,7 @@ async def albus_companies(payload: AlbusAccess):
             "id": str(c.id), "company_name": c.company_name, "email": c.email,
             "registered_at": c.registered_at.isoformat() if c.registered_at else None,
             "assessment_count": await Assessment.find(Assessment.company_id == str(c.id)).count(),
-            "active_students": await Student.find(Student.company_id == str(c.id)).count(),
+            "active_students": await Student.find({"$or": [{"company_id": str(c.id)}, {"linked_companies": str(c.id)}]}).count(),
             "is_verified": c.is_verified,
         }
         for c in companies

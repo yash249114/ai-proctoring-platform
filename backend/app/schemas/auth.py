@@ -1,7 +1,9 @@
 """Authentication request/response schemas."""
 
 
-from pydantic import BaseModel, EmailStr, field_validator
+import re
+
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class LoginRequest(BaseModel):
@@ -24,19 +26,46 @@ class OTPVerifyRequest(BaseModel):
     remember_me: bool = False
 
 
+def _strong(v: str) -> str:
+    if len(v) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if not (re.search(r"[A-Za-z]", v) and re.search(r"\d", v)):
+        raise ValueError("Password must contain letters and numbers")
+    return v
+
+
 class RegisterRequest(BaseModel):
-    company_name: str
+    company_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str
+    confirm_password: str
     terms_accepted: bool = False
     captcha_token: str | None = None
 
-    @field_validator("password")
-    @classmethod
-    def password_strength(cls, v: str) -> str:
-        if len(v) < 8:
-            raise ValueError("Password must be at least 8 characters")
-        return v
+    _pw = field_validator("password")(classmethod(lambda cls, v: _strong(v)))
+
+    @model_validator(mode="after")
+    def _match(self):
+        if self.password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+        return self
+
+
+class StudentRegisterRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    email: EmailStr
+    password: str
+    confirm_password: str
+    terms_accepted: bool = False
+    captcha_token: str | None = None
+
+    _pw = field_validator("password")(classmethod(lambda cls, v: _strong(v)))
+
+    @model_validator(mode="after")
+    def _match(self):
+        if self.password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+        return self
 
 
 class ForgotPasswordRequest(BaseModel):

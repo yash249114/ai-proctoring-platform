@@ -49,8 +49,25 @@ class Settings(BaseSettings):
     # ── CAPTCHA ──
     TURNSTILE_SITE_KEY: str = ""
     TURNSTILE_SECRET_KEY: str = ""
-    RECAPTCHA_SITE_KEY: str = ""
-    RECAPTCHA_SECRET_KEY: str = ""
+    # Google's public test pair (always passes) until real keys are set in the environment.
+    RECAPTCHA_SITE_KEY: str = "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+    RECAPTCHA_SECRET_KEY: str = "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"
+
+    # ── MFA (TOTP) ──
+    MFA_ISSUER: str = "Albus"
+    MFA_TOKEN_MINUTES: int = 10
+    MFA_MAX_ATTEMPTS: int = 5
+    MFA_LOCK_MINUTES: int = 10
+    BLOCK_FREE_EMAIL_DOMAINS: bool = True
+
+    # ── AI assistant ──
+    CHAT_MODELS: str = (
+        "meta-llama/llama-3.3-70b-instruct:free,"
+        "deepseek/deepseek-chat-v3-0324:free,"
+        "google/gemma-3-27b-it:free,"
+        "mistralai/mistral-small-3.1-24b-instruct:free,"
+        "qwen/qwen-2.5-72b-instruct:free"
+    )
 
     # ── Rate Limiting ──
     RATE_LIMIT_ENABLED: bool = True
@@ -60,7 +77,7 @@ class Settings(BaseSettings):
 
     # ── Super Admin ──
     ALBUS_EMAIL: str = "yaswanthrajmouli@albus.ai"
-    ALBUS_PASSWORD: str = "changeme"
+    ALBUS_PASSWORD: str = ""
 
     # ── OpenRouter / LLM ──
     OPENROUTER_API_KEY: str = ""
@@ -78,7 +95,15 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
 
     # ── CORS ──
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        raw = self.CORS_ORIGINS.strip()
+        if raw.startswith("["):
+            import json
+            return json.loads(raw)
+        return [o.strip() for o in raw.split(",") if o.strip()] or ["*"]
 
     # ── Redis ──
     REDIS_URL: str = "redis://localhost:6379/0"
