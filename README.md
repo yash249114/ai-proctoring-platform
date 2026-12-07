@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/banner.svg" alt="Albus - AI-proctored coding assessments" width="100%"/>
+
 # Albus
 
 ### AI-proctored coding assessments, done right.
@@ -104,12 +106,6 @@ frontend/   React app, design system (components/ui), pages
 docs/       Deployment, runbook, AI evaluation guides
 config/     Observability and infra config
 ```
-
-## Screenshots
-
-| Welcome | Exam IDE | Company dashboard |
-|---|---|---|
-| _coming soon_ | _coming soon_ | _coming soon_ |
 
 ## Docs
 
