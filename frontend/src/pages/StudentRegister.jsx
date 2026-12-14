@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowRight, Copy, Fingerprint, Lock, Mail, User } from "lucide-react";
@@ -7,7 +7,6 @@ import { useAuth } from "../context/AuthContext";
 import AuthLayout, { FormError } from "../components/layout/AuthLayout";
 import Button from "../components/ui/Button";
 import { Checkbox, Input } from "../components/ui/Input";
-import Recaptcha from "../components/auth/Recaptcha";
 import { showToast } from "../components/ui/Toast";
 import { errMsg } from "../lib/cn";
 
@@ -16,11 +15,9 @@ export default function StudentRegister() {
   const { login } = useAuth();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "" });
   const [terms, setTerms] = useState(false);
-  const [captcha, setCaptcha] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(null);
-  const captchaRef = useRef(null);
   const mismatch = form.confirm && form.confirm !== form.password;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -30,18 +27,16 @@ export default function StudentRegister() {
     if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) return setError("Password needs 8+ characters with letters and numbers.");
     if (mismatch) return setError("Passwords do not match.");
     if (!terms) return setError("Please accept the terms to continue.");
-    if (!captcha) return setError("Please confirm you're not a robot.");
     setLoading(true);
     try {
       const { data } = await api.post("/auth/student/register", {
         name: form.name.trim(), email: form.email.trim(), password: form.password, confirm_password: form.confirm,
-        terms_accepted: true, captcha_token: captcha === "disabled" ? null : captcha,
+        terms_accepted: true,
       });
       await login(data.access_token, "student", { student_id: data.student_id, name: data.name, email: data.email, albus_id: data.albus_id });
       setCreated(data);
     } catch (err) {
       setError(errMsg(err, "Could not create your account"));
-      captchaRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -81,7 +76,6 @@ export default function StudentRegister() {
         <Input label="Password" type="password" icon={Lock} placeholder="8+ characters, letters and numbers" required autoComplete="new-password" value={form.password} onChange={set("password")} />
         <Input label="Confirm password" type="password" icon={Lock} required autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={mismatch ? "Passwords do not match" : ""} />
         <Checkbox checked={terms} onChange={setTerms} label="I agree to the terms of service and proctoring policy" />
-        <Recaptcha ref={captchaRef} onChange={setCaptcha} />
         <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Create account</Button>
       </form>
     </AuthLayout>

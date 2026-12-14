@@ -9,7 +9,6 @@ from pydantic import BaseModel, EmailStr, Field
 from app.api.v1.routers.auth_mfa import mfa_challenge
 from app.core.auth import verify_password
 from app.core.issue import record_login
-from app.utils.captcha import verify_captcha
 from app.core.dependencies import AlbusAccess
 from app.core.exceptions import NotFoundError, UnauthorizedError
 from app.models.albus import Albus
@@ -27,7 +26,6 @@ router = APIRouter(tags=["Platform"])
 class AlbusLogin(BaseModel):
     email: str
     password: str
-    captcha_token: str | None = None
 
 
 class ContactBody(BaseModel):
@@ -45,7 +43,6 @@ class ReportBody(BaseModel):
 
 @router.post("/albus/login")
 async def albus_login(body: AlbusLogin, request: Request):
-    await verify_captcha(body.captcha_token)
     email = body.email.lower().strip()
     albus = await Albus.find_one(Albus.email == email)
     if not albus or not verify_password(body.password, albus.hashed_password):
