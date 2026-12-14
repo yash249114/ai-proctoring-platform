@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
+from app.utils.demo_seed import seed_demo_accounts
 from app.api.v1.routers import admin as admin_router
 from app.api.v1.routers import assessment as v1_assessment_router
 
@@ -96,6 +97,7 @@ async def lifespan(app: FastAPI):
 
     # ── Super admin comes only from ALBUS_EMAIL / ALBUS_PASSWORD (env is the source of truth) ──
     await sync_admin()
+    await seed_demo_accounts()
 
     # ── Redis cache warmup ──
     try:

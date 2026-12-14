@@ -26,7 +26,6 @@ from app.models.user_session import UserSession
 from app.schemas.auth import StudentLoginRequest, StudentRegisterRequest
 from app.utils.albus_id import issue_albus_id
 from app.utils.audit import log_auth_event
-from app.utils.captcha import verify_captcha
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Student"])
@@ -96,7 +95,6 @@ async def _me(payload) -> Student:
 
 @router.post("/auth/student/register")
 async def register(body: StudentRegisterRequest, request: Request):
-    await verify_captcha(body.captcha_token)
     if not body.terms_accepted:
         raise BadRequestError("Please accept the terms of service")
     email = body.email.lower().strip()
@@ -113,7 +111,6 @@ async def register(body: StudentRegisterRequest, request: Request):
 
 @router.post("/auth/student/login")
 async def login(body: StudentLoginRequest, request: Request):
-    await verify_captcha(body.captcha_token)
     ident = body.username.strip()
     student = None
     if "@" in ident:
