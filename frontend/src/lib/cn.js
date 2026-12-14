@@ -9,7 +9,12 @@ export function errMsg(err, fallback = "Something went wrong") {
   if (typeof d?.message === "string") return d.message;
   if (typeof d?.error === "string") return d.error;
   if (typeof d?.error?.message === "string") return d.error.message;
-  if (err?.message === "Network Error") return "Can't reach the server. Check your connection.";
+  if (err?.code === "ECONNABORTED") return "The server took too long to respond. Try again.";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "You're offline. Reconnect and try again.";
+  if (err?.message === "Network Error") return "Can't reach the server. It may be waking up — retry in a few seconds.";
+  const st = err?.response?.status;
+  if (st === 429) return "Too many attempts. Wait a minute and retry.";
+  if (st >= 500) return "Server error. Try again shortly.";
   return fallback;
 }
 

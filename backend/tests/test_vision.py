@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 pytest.importorskip("numpy", reason="vision extras not installed")
+pytest.importorskip("cv2", reason="vision extras not installed")
 
 
 class TestFaceDetector:

@@ -19,13 +19,13 @@ from app.models.assessment import Assessment
 from app.models.company import Company
 from app.models.question import Question
 from app.models.student import Student
-from app.utils.albus_id import issue_albus_id
 from app.schemas.assessment import (
     CreateAssessmentRequest,
     SendAssessmentRequest,
     UpdateAssessmentRequest,
 )
 from app.services.email_service import send_exam_credentials
+from app.utils.albus_id import issue_albus_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Assessment"])

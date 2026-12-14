@@ -1,6 +1,10 @@
 import { Component } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 
+const CHUNK_RE = /Failed to fetch dynamically imported module|Importing a module script failed|ChunkLoadError|Loading chunk [\w-]+ failed/i;
+
+export const isChunkError = (e) => CHUNK_RE.test(`${e?.name || ""} ${e?.message || ""}`);
+
 export default class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -13,6 +17,15 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error("ErrorBoundary caught:", error, errorInfo);
+    // A new deploy removes old JS chunks; reload once to pick up the fresh build.
+    if (isChunkError(error) && !sessionStorage.getItem("albus:chunk-reload")) {
+      sessionStorage.setItem("albus:chunk-reload", "1");
+      window.location.reload();
+    }
+  }
+
+  componentDidUpdate(prev) {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.setState({ hasError: false, error: null });
   }
 
   render() {
@@ -25,7 +38,9 @@ export default class ErrorBoundary extends Component {
             <AlertTriangle size={22} />
           </div>
           <h2 className="text-lg font-semibold text-foreground">Something went wrong</h2>
-          <p className="mt-2 text-sm text-foreground-muted">{this.state.error?.message || "An unexpected error occurred"}</p>
+          <p className="mt-2 text-sm text-foreground-muted">
+            {isChunkError(this.state.error) ? "A new version of ALBUS is available. Reload to continue." : this.state.error?.message || "An unexpected error occurred"}
+          </p>
           <button
             onClick={() => {
               this.setState({ hasError: false, error: null });

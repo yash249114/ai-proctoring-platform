@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CameraOff, ChevronDown, ChevronUp, ScanFace, UserX } from "lucide-react";
 import { cn } from "../../lib/cn";
 
-export default function ProctorCam({ attach, status, facePresent, onRetry }) {
+export default function ProctorCam({ attach, status, error, facePresent, onRetry }) {
   const [open, setOpen] = useState(true);
   const live = status === "live";
   return (
@@ -33,8 +33,8 @@ export default function ProctorCam({ attach, status, facePresent, onRetry }) {
               {!live && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
                   <CameraOff size={20} className="text-foreground-subtle" />
-                  <p className="text-[11px] text-foreground-muted">{status === "denied" ? "Camera access was blocked." : status === "unavailable" ? "No camera available." : "Requesting access…"}</p>
-                  {status === "denied" && (
+                  <p className="text-[11px] text-foreground-muted">{error || (status === "denied" ? "Camera access was blocked." : status === "unavailable" ? "No camera available." : "Requesting access…")}</p>
+                  {(status === "denied" || status === "unavailable") && (
                     <button onPointerDown={(e) => e.stopPropagation()} onClick={onRetry} className="rounded-md border border-border px-2 py-0.5 text-[11px] text-foreground hover:bg-foreground/5">Retry</button>
                   )}
                 </div>

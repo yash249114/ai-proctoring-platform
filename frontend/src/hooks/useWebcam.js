@@ -9,6 +9,7 @@ export default function useWebcam({ onFaceAway, onDenied } = {}) {
   const streamRef = useRef(null);
   const [status, setStatus] = useState("idle"); // idle | starting | live | denied | unavailable
   const [facePresent, setFacePresent] = useState(null);
+  const [error, setError] = useState("");
   const awaySince = useRef(null);
   const cb = useRef({ onFaceAway, onDenied });
   cb.current = { onFaceAway, onDenied };
@@ -19,6 +20,7 @@ export default function useWebcam({ onFaceAway, onDenied } = {}) {
       return;
     }
     setStatus("starting");
+    setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: "user" }, audio: false });
       streamRef.current = stream;
@@ -27,8 +29,18 @@ export default function useWebcam({ onFaceAway, onDenied } = {}) {
         await videoRef.current.play().catch(() => {});
       }
       setStatus("live");
-    } catch {
-      setStatus("denied");
+    } catch (e) {
+      const name = e?.name || "";
+      if (name === "NotFoundError" || name === "OverconstrainedError") {
+        setStatus("unavailable");
+        setError("No camera found. Connect a webcam and retry.");
+      } else if (name === "NotReadableError" || name === "AbortError") {
+        setStatus("unavailable");
+        setError("Camera is in use by another app. Close it and retry.");
+      } else {
+        setStatus("denied");
+        setError("Camera permission denied. Allow camera access in the browser address bar and retry.");
+      }
       cb.current.onDenied?.();
     }
   }, []);
@@ -91,5 +103,5 @@ export default function useWebcam({ onFaceAway, onDenied } = {}) {
     return () => clearInterval(id);
   }, [status]);
 
-  return { attach, status, facePresent, getScreenshot, retry: start };
+  return { attach, status, error, facePresent, getScreenshot, retry: start };
 }
