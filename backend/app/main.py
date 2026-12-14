@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting %s v%s", settings.APP_NAME, settings.APP_VERSION)
 
     # ── Database ──
-    logger.info("Connecting to MongoDB at %s …", settings.MONGO_URI)
+    logger.info("Connecting to MongoDB (%s) …", settings.MONGO_URI.split("@")[-1].split("/")[0].split("?")[0])
     client = AsyncIOMotorClient(settings.MONGO_URI)
     await init_beanie(
         database=client[settings.DATABASE_NAME],
