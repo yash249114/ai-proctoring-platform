@@ -162,8 +162,9 @@ async def results(assessment_id: str, payload: CompanyAccess):
 async def analytics(payload: CompanyAccess):
     """Aggregates computed from real submissions — no synthetic metrics."""
     from collections import Counter, defaultdict
-    from datetime import timedelta, timezone as tz
     from datetime import datetime as dt
+    from datetime import timedelta
+    from datetime import timezone as tz
 
     from config import OPENROUTER_API_KEY
 

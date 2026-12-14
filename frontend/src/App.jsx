@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { ProtectedRoute, PublicRoute } from "./components/auth/ProtectedRoute";
@@ -38,11 +38,16 @@ const TalentSearch = lazy(() => import("./pages/TalentSearch"));
 const TalentProfile = lazy(() => import("./pages/TalentProfile"));
 const Assistant = lazy(() => import("./pages/Assistant"));
 
-const SuspenseWrapper = ({ children }) => (
-  <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center"><PageSkeleton /></div>}>
-    {children}
-  </Suspense>
-);
+const SuspenseWrapper = ({ children }) => {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<div className="min-h-screen bg-surface flex items-center justify-center"><PageSkeleton /></div>}>
+        {children}
+      </Suspense>
+    </ErrorBoundary>
+  );
+};
 
 export default function App() {
   return (

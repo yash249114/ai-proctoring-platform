@@ -74,7 +74,7 @@ flowchart LR
 # Backend
 cd backend
 pip install -r requirements.txt
-cp .env.example .env          # set MONGODB_URL, JWT_SECRET, OPENROUTER_API_KEY
+cp .env.example .env          # set MONGO_URI, JWT_SECRET, OPENROUTER_API_KEY
 uvicorn main:app --reload
 
 # Frontend
@@ -91,12 +91,36 @@ Or run everything with Docker:
 docker compose up --build
 ```
 
+## Demo credentials
+
+For interviews and demos. One idempotent script creates (or resets) a verified company with full access, two candidates, a question bank, an active assessment, one graded attempt with a proctoring log, and one fresh attempt you can take live.
+
+```bash
+cd backend
+python scripts/seed_demo.py --admin   # safe to re-run; resets the demo attempts
+python scripts/seed_demo.py --otp     # current 6-digit authenticator code
+```
+
+| Role | Sign in at | Email | Password | 2FA |
+|---|---|---|---|---|
+| Company (full access) | `/company/login` | `demo.company@albus-demo.dev` | `AlbusDemo@2026` | TOTP |
+| Candidate, exam ready to take | `/student/login` | `demo.candidate@albus-demo.dev` | `AlbusDemo@2026` | none |
+| Candidate, finished + graded | `/student/login` | `demo.finished@albus-demo.dev` | `AlbusDemo@2026` | none |
+| Platform admin | `/albus/login` | your `ALBUS_EMAIL` | your `ALBUS_PASSWORD` | TOTP (with `--admin`) |
+
+Add the authenticator secret `ALBUSDEMOINTERVIEWKEYFORDEMOS234` to Google/Microsoft Authenticator (manual entry, time-based), or run `--otp`. ALBUS has no paid tiers: every feature is enabled for every company, so the demo company sees everything.
+
+These are demo-only values and are public. On any shared deployment set `DEMO_PASSWORD` and `DEMO_TOTP_SECRET` (base32, 32 chars) before seeding, and never reuse them elsewhere. The admin account always comes from `ALBUS_EMAIL`/`ALBUS_PASSWORD`.
+
 ## Tests
 
 ```bash
-cd backend && pytest -q
+cd backend && pytest -q                 # includes full hiring-workflow tests
 cd frontend && npx vitest run
+python scripts/ui_smoke.py --take-exam  # real-browser run of every workflow (needs playwright + seeded demo)
 ```
+
+To have an AI agent find and fix errors across the whole stack, use [`docs/ALBUS_MASTER_PROMPT.md`](docs/ALBUS_MASTER_PROMPT.md).
 
 ## Project structure
 

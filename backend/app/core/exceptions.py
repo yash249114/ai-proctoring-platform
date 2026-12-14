@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from fastapi import HTTPException, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("albus.errors")
 
 
 class AppError(Exception):
@@ -100,14 +104,31 @@ def validation_exception_handler(request: Any, exc: RequestValidationError) -> J
         content={
             "error": {
                 "code": "validation_error",
-                "message": "Request validation failed",
-                "details": exc.errors(),
+                "message": _validation_message(exc.errors()),
+                "details": jsonable_encoder(exc.errors()),
             }
         },
     )
 
 
+def _validation_message(errors: list) -> str:
+    if not errors:
+        return "Request validation failed"
+    e = errors[0]
+    field = ".".join(str(p) for p in e.get("loc", ()) if p not in ("body", "query", "path"))
+    msg = str(e.get("msg", "is invalid")).removeprefix("Value error, ")
+    return f"{field}: {msg}" if field else msg
+
+
+def invalid_id_handler(request: Any, exc: Exception) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_404_NOT_FOUND,
+        content={"error": {"code": "not_found", "message": "Resource not found (invalid id)"}},
+    )
+
+
 def unhandled_exception_handler(request: Any, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error on %s %s", getattr(request, "method", "?"), getattr(getattr(request, "url", None), "path", "?"))
     return JSONResponse(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
         content={

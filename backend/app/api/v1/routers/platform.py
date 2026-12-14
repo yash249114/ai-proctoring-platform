@@ -8,10 +8,9 @@ from pydantic import BaseModel, EmailStr, Field
 
 from app.api.v1.routers.auth_mfa import mfa_challenge
 from app.core.auth import verify_password
-from app.core.issue import record_login
-from app.utils.captcha import verify_captcha
 from app.core.dependencies import AlbusAccess
 from app.core.exceptions import NotFoundError, UnauthorizedError
+from app.core.issue import record_login
 from app.models.albus import Albus
 from app.models.assessment import Assessment
 from app.models.company import Company
@@ -20,6 +19,7 @@ from app.models.report import Report
 from app.models.session import ExamSession
 from app.models.student import Student
 from app.models.submission import Submission
+from app.utils.captcha import verify_captcha
 
 router = APIRouter(tags=["Platform"])
 

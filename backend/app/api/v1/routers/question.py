@@ -11,8 +11,7 @@ from bson import ObjectId
 from fastapi import APIRouter, File, Form, UploadFile
 
 from app.core.dependencies import CompanyAccess
-from app.core.exceptions import NotFoundError
-from app.core.exceptions import BadRequestError
+from app.core.exceptions import BadRequestError, NotFoundError
 from app.models.question import Question, TestCase
 from app.services.question_view import owner_view
 from app.storage.base import storage

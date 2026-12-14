@@ -11,6 +11,7 @@ class TestEvaluationEngine:
     @staticmethod
     def _coding_q():
         from types import SimpleNamespace
+
         from app.models.question import TestCase
         return SimpleNamespace(
             id="q1", type="coding", title="Sum", description="", constraints="", points=10,

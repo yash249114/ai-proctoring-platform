@@ -54,13 +54,14 @@ export default function Scene({ children, camera = { position: [0, 0, 8], fov: 4
   const host = useRef();
   const [ok] = useState(hasWebGL);
   const [visible, setVisible] = useState(true);
+  const [lost, setLost] = useState(false);
   useEffect(() => {
     if (!host.current || !("IntersectionObserver" in window)) return;
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { rootMargin: "100px" });
     io.observe(host.current);
     return () => io.disconnect();
   }, []);
-  if (!ok) return null;
+  if (!ok || lost) return null;
   return (
     <div ref={host} className={className} style={style} aria-hidden="true">
       <Guard>
@@ -72,6 +73,9 @@ export default function Scene({ children, camera = { position: [0, 0, 8], fov: 4
           style={{ pointerEvents: "none" }}
           eventSource={typeof document !== "undefined" ? document.body : undefined}
           eventPrefix="client"
+          onCreated={({ gl }) => {
+            gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); setLost(true); }, { once: true });
+          }}
         >
           <AdaptiveDpr pixelated={false} />
           <Suspense fallback={null}>{children}</Suspense>

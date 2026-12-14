@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Request
 
+from app.api.v1.routers.auth_mfa import mfa_challenge
 from app.config import settings
 from app.core.auth import hash_password, verify_password
 from app.core.dependencies import CompanyAccess
@@ -16,11 +17,10 @@ from app.core.exceptions import (
     NotFoundError,
     UnauthorizedError,
 )
+from app.core.issue import record_login
 from app.models.company import Company
 from app.models.login_history import LoginHistory
 from app.models.user_session import UserSession
-from app.api.v1.routers.auth_mfa import mfa_challenge
-from app.core.issue import record_login
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,

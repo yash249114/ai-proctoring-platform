@@ -6,23 +6,28 @@ import logging
 from contextlib import asynccontextmanager
 
 from beanie import init_beanie
+from bson.errors import InvalidId
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.api.v1.routers import admin as admin_router
 from app.api.v1.routers import assessment as v1_assessment_router
+from app.api.v1.routers import auth_mfa as v1_auth_mfa_router
+from app.api.v1.routers import chat as v1_chat_router
 
 # ── New v1 routers ──
 from app.api.v1.routers import company as v1_company_router
 from app.api.v1.routers import exam as v1_exam_router
 from app.api.v1.routers import execute as v1_execute_router
+from app.api.v1.routers import insights as v1_insights_router
+from app.api.v1.routers import platform as v1_platform_router
 from app.api.v1.routers import question as v1_question_router
 from app.api.v1.routers import scraper as v1_scraper_router
 from app.api.v1.routers import student as v1_student_router
+from app.api.v1.routers import talent as v1_talent_router
 from app.api.v1.routers import ws as v1_ws_router
-from app.api.v1.routers import insights as v1_insights_router
-from app.api.v1.routers import platform as v1_platform_router
 
 # ── Cache, scheduler ──
 from app.cache.redis import RedisCache
@@ -31,14 +36,18 @@ from app.core.auth import hash_password, verify_password
 from app.core.exceptions import (
     AppError,
     app_error_handler,
+    invalid_id_handler,
     unhandled_exception_handler,
+    validation_exception_handler,
 )
 from app.core.logging import setup_logging
 from app.core.middleware import register_middleware
 from app.models.albus import Albus
+from app.models.albus_id import AlbusIdRecord
 from app.models.assessment import Assessment
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.invitation import Invitation
 from app.models.login_history import LoginHistory
 from app.models.otp import OTP
 from app.models.question import Question
@@ -49,12 +58,6 @@ from app.models.submission import Submission
 from app.models.user_session import UserSession
 from app.storage.base import storage
 from app.workers.tasks import start_scheduler, stop_scheduler
-
-from app.api.v1.routers import auth_mfa as v1_auth_mfa_router
-from app.api.v1.routers import chat as v1_chat_router
-from app.api.v1.routers import talent as v1_talent_router
-from app.models.albus_id import AlbusIdRecord
-from app.models.invitation import Invitation
 
 logger = logging.getLogger("albus")
 
@@ -135,6 +138,8 @@ register_middleware(app)
 
 # ── Error handlers ──
 app.add_exception_handler(AppError, app_error_handler)
+app.add_exception_handler(InvalidId, invalid_id_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 app.add_exception_handler(Exception, unhandled_exception_handler)
 
 # ── Storage ──

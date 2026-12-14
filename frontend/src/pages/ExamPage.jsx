@@ -310,7 +310,7 @@ export default function ExamPage() {
             <SubmissionModal show={showConfirm} questions={questions} isAnswered={isAnswered} onCancel={() => setShowConfirm(false)}
               onSubmit={() => submit(false)} submitting={submitting} onJump={(i) => { setCurrent(i); setShowConfirm(false); }} />
             <ProctorOverlay show={!!disqualified} reason={disqualified} />
-            <ProctorCam attach={cam.attach} status={cam.status} facePresent={cam.facePresent} onRetry={cam.retry} />
+            <ProctorCam attach={cam.attach} status={cam.status} error={cam.error} facePresent={cam.facePresent} onRetry={cam.retry} />
           </div>
     </ErrorBoundary>
   );
