@@ -149,3 +149,23 @@ def test_admin_login_requires_mfa(client):
     assert r.status_code == 200
     assert "token" not in r.json() and r.json()["mfa_token"]
     assert client.post("/api/v1/albus/login", json={"email": "admin@albus-test.dev", "password": "wrong"}).status_code == 401
+
+
+def test_demo_seed_accounts(monkeypatch):
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.config import settings
+    from app.main import app
+
+    monkeypatch.setattr(settings, "DEMO_SEED_PASSWORD", "DemoPass2026")
+    with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
+        s = c.post("/api/v1/auth/student/login", json={"username": "demo.student@albus-demo.dev", "password": "DemoPass2026"})
+        assert s.status_code == 200, s.text
+        h = {"Authorization": f"Bearer {s.json()['access_token']}"}
+        me = c.get("/api/v1/student/me", headers=h).json()
+        assert is_valid(me["albus_id"])
+        co = c.post("/api/v1/auth/company/login", json={"email": "demo.company@albus-demo.dev", "password": "DemoPass2026"})
+        assert co.status_code == 200 and co.json()["mfa_setup_required"], co.text

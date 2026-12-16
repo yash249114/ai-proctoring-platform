@@ -9,14 +9,12 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 class LoginRequest(BaseModel):
     email: str
     password: str
-    captcha_token: str | None = None
     remember_me: bool = False
 
 
 class OTPRequest(BaseModel):
     email: str
     purpose: str = "login"  # "login" | "password_reset"
-    captcha_token: str | None = None
 
 
 class OTPVerifyRequest(BaseModel):
@@ -40,7 +38,6 @@ class RegisterRequest(BaseModel):
     password: str
     confirm_password: str
     terms_accepted: bool = False
-    captcha_token: str | None = None
 
     _pw = field_validator("password")(classmethod(lambda cls, v: _strong(v)))
 
@@ -57,7 +54,6 @@ class StudentRegisterRequest(BaseModel):
     password: str
     confirm_password: str
     terms_accepted: bool = False
-    captcha_token: str | None = None
 
     _pw = field_validator("password")(classmethod(lambda cls, v: _strong(v)))
 
@@ -70,7 +66,6 @@ class StudentRegisterRequest(BaseModel):
 
 class ForgotPasswordRequest(BaseModel):
     email: str
-    captcha_token: str | None = None
 
 
 class ResetPasswordRequest(BaseModel):
@@ -101,13 +96,11 @@ class RefreshRequest(BaseModel):
 class AlbusLoginRequest(BaseModel):
     email: EmailStr
     password: str
-    captcha_token: str | None = None
 
 
 class StudentLoginRequest(BaseModel):
     username: str
     password: str
-    captcha_token: str | None = None
     remember_me: bool = False
 
 

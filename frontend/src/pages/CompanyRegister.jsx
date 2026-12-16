@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Building2, Lock, Mail } from "lucide-react";
 import { motion } from "framer-motion";
@@ -9,7 +9,6 @@ import Button from "../components/ui/Button";
 import Modal from "../components/ui/Modal";
 import { Checkbox, Input } from "../components/ui/Input";
 import { cn, errMsg } from "../lib/cn";
-import Recaptcha from "../components/auth/Recaptcha";
 import MfaStep from "../components/auth/MfaStep";
 
 const FREE = ["gmail.com","googlemail.com","yahoo.com","yahoo.co.in","outlook.com","hotmail.com","live.com","icloud.com","aol.com","proton.me","protonmail.com","rediffmail.com","zoho.com","gmx.com","yandex.com","mail.com"];
@@ -41,9 +40,7 @@ export default function CompanyRegister() {
   const [showTerms, setShowTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [captcha, setCaptcha] = useState(null);
   const [mfa, setMfa] = useState(null);
-  const captchaRef = useRef(null);
   const s = useMemo(() => strength(form.password), [form.password]);
   const mismatch = form.confirm && form.confirm !== form.password;
 
@@ -54,7 +51,6 @@ export default function CompanyRegister() {
     if (mismatch) return setError("Passwords do not match.");
     if (personal(form.email)) return setError("Use your company email address, not a personal mailbox.");
     if (!terms) return setError("Please accept the terms to continue.");
-    if (!captcha) return setError("Please confirm you're not a robot.");
     setLoading(true);
     try {
       const { data } = await api.post("/auth/company/register", {
@@ -63,12 +59,10 @@ export default function CompanyRegister() {
         password: form.password,
         confirm_password: form.confirm,
         terms_accepted: true,
-        captcha_token: captcha === "disabled" ? null : captcha,
       });
       setMfa(data.mfa_token);
     } catch (err) {
       setError(errMsg(err, "Registration failed"));
-      captchaRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -119,7 +113,6 @@ export default function CompanyRegister() {
           <Checkbox checked={terms} onChange={setTerms} label="I agree to the" />
           <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-foreground underline-offset-4 hover:underline">terms of service</button>
         </div>
-        <Recaptcha ref={captchaRef} onChange={setCaptcha} />
         <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Create workspace</Button>
       </form>
 

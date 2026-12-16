@@ -25,8 +25,6 @@ class MFAVerifyBody(BaseModel):
 @router.get("/auth/config")
 async def auth_config():
     return {
-        "recaptcha_site_key": settings.RECAPTCHA_SITE_KEY if not settings.TURNSTILE_SECRET_KEY else "",
-        "turnstile_site_key": settings.TURNSTILE_SITE_KEY,
         "mfa_issuer": settings.MFA_ISSUER,
     }
 
