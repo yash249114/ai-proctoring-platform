@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.utils.demo_seed import DEMO_EMAILS
 from app.core import mfa
 from app.core.exceptions import BadRequestError
 from app.core.issue import issue_tokens, load_user
@@ -31,6 +32,8 @@ async def auth_config():
 
 def mfa_challenge(role: str, user, remember: bool = False) -> dict | None:
     """Return the second-step payload a login must answer, or None if no second step applies."""
+    if settings.DEMO_MODE and user.email in DEMO_EMAILS:
+        return None
     if user.totp_enabled:
         return {"mfa_required": True, "mfa_token": mfa.create_mfa_token(role=role, uid=str(user.id), stage="verify", remember=remember)}
     if role in ("company", "albus"):

@@ -8,13 +8,14 @@ from pydantic import BaseModel, EmailStr, Field
 
 from app.api.v1.routers.auth_mfa import mfa_challenge
 from app.core.auth import verify_password
-from app.core.issue import record_login
+from app.core.issue import issue_tokens, record_login
 from app.core.dependencies import AlbusAccess
 from app.core.exceptions import NotFoundError, UnauthorizedError
 from app.models.albus import Albus
 from app.models.assessment import Assessment
 from app.models.company import Company
 from app.models.contact import Contact
+from app.models.invitation import Invitation
 from app.models.report import Report
 from app.models.session import ExamSession
 from app.models.student import Student
@@ -48,7 +49,7 @@ async def albus_login(body: AlbusLogin, request: Request):
     if not albus or not verify_password(body.password, albus.hashed_password):
         await record_login(email, "albus", False, request, "Invalid credentials")
         raise UnauthorizedError("Invalid credentials")
-    return mfa_challenge("albus", albus)
+    return mfa_challenge("albus", albus) or await issue_tokens("albus", albus, request)
 
 
 @router.get("/albus/me")
@@ -84,6 +85,20 @@ async def albus_companies(payload: AlbusAccess):
             "is_verified": c.is_verified,
         }
         for c in companies
+    ]
+
+
+@router.get("/albus/invitations")
+async def albus_invitations(payload: AlbusAccess):
+    rows = await Invitation.find_all().sort(-Invitation.sent_at).limit(200).to_list()
+    names = {str(s.id): s.name for s in await Student.find({"albus_id": {"$in": [r.albus_id for r in rows]}}).to_list()}
+    return [
+        {
+            "id": str(r.id), "company_name": r.company_name, "albus_id": r.albus_id,
+            "student_name": names.get(r.student_id, ""), "assessment_title": r.assessment_title,
+            "email_sent": r.email_sent, "sent_at": r.sent_at.isoformat(),
+        }
+        for r in rows
     ]
 
 

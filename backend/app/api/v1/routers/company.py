@@ -20,7 +20,7 @@ from app.models.company import Company
 from app.models.login_history import LoginHistory
 from app.models.user_session import UserSession
 from app.api.v1.routers.auth_mfa import mfa_challenge
-from app.core.issue import record_login
+from app.core.issue import issue_tokens, record_login
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -74,7 +74,7 @@ async def login(body: LoginRequest, request: Request):
         raise UnauthorizedError("Invalid credentials")
 
     log_auth_event("company_login_password", email, "company", True)
-    return mfa_challenge("company", company, remember=body.remember_me)
+    return mfa_challenge("company", company, remember=body.remember_me) or await issue_tokens("company", company, request, remember=body.remember_me)
 
 
 @router.post("/auth/company/forgot-password")

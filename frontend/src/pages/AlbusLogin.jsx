@@ -28,6 +28,7 @@ export default function AlbusLogin() {
     setLoading(true);
     try {
       const { data } = await api.post("/albus/login", { ...form });
+      if (data.access_token) return await finish(data);
       setMfa({ token: data.mfa_token, mode: data.mfa_setup_required ? "setup" : "verify" });
     } catch (err) {
       setError(errMsg(err, "Invalid credentials"));

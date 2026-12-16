@@ -15,6 +15,7 @@ import { errMsg, formatDate } from "../lib/cn";
 export default function AlbusDashboard() {
   const { data: stats, loading: sl, refetch: rs } = useApi("/albus/stats");
   const { data: companies, loading: cl, setData } = useApi("/albus/companies", { initial: [] });
+  const { data: invites, loading: il } = useApi("/albus/invitations", { initial: [] });
   const [busy, setBusy] = useState(null);
   const s = stats || {};
 
@@ -55,6 +56,14 @@ export default function AlbusDashboard() {
     },
   ];
 
+  const inviteColumns = [
+    { header: "Company", accessor: "company_name", render: (r) => <span className="font-medium text-foreground">{r.company_name}</span> },
+    { header: "Sent to", accessor: "albus_id", render: (r) => <div><p className="text-sm text-foreground">{r.student_name || "Student"}</p><p className="font-mono text-xs text-foreground-subtle">{r.albus_id}</p></div> },
+    { header: "Assessment", accessor: "assessment_title" },
+    { header: "Email", accessor: "email_sent", render: (r) => (r.email_sent ? <Badge variant="passed" dot>Sent</Badge> : <Badge variant="warning" dot>Not sent</Badge>) },
+    { header: "Date", accessor: "sent_at", render: (r) => <span className="text-xs text-foreground-subtle">{formatDate(r.sent_at)}</span> },
+  ];
+
   return (
     <DashboardLayout title="Platform">
       <PageHeader scene="knot" eyebrow="Albus admin" title="Platform overview" description="Every tenant, assessment and session across the platform."
@@ -73,6 +82,12 @@ export default function AlbusDashboard() {
       <Card className="mt-6 animate-slide-up">
         <DataTable columns={columns} data={companies || []} loading={cl} searchable sortable paginated pageSize={10} searchPlaceholder="Search companies…"
           emptyIcon={Building2} emptyTitle="No companies yet" emptyDescription="Registered organisations will appear here." />
+      </Card>
+      <h2 className="mb-1 mt-10 text-xl text-foreground">Assessments sent</h2>
+      <p className="mb-3 text-sm text-foreground-muted">Which company sent which exam to which student.</p>
+      <Card className="animate-slide-up">
+        <DataTable columns={inviteColumns} data={invites || []} loading={il} sortable paginated pageSize={10}
+          emptyIcon={Inbox} emptyTitle="Nothing sent yet" emptyDescription="Invitations show up here when a company sends an exam from a student's profile." />
       </Card>
     </DashboardLayout>
   );

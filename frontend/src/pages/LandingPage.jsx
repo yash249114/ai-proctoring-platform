@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import MarketingLayout from "../components/layout/MarketingLayout";
 import Button from "../components/ui/Button";
+import { DashboardMock, FlowDiagram } from "../components/art/Art";
 
 const steps = [
   ["Write the questions", "Coding questions take sample cases and hidden cases. Multiple choice takes an answer key. You can pull a problem in from a URL instead of typing it out."],
@@ -73,7 +74,7 @@ export default function LandingPage() {
           <ol className="space-y-8">
             {steps.map(([t, d], i) => (
               <li key={t} className="grid grid-cols-[2rem_1fr] gap-x-3">
-                <span className="font-display text-2xl text-accent">{i + 1}.</span>
+                <span className={`font-display text-2xl ${i === 1 ? "text-accent-2" : "text-accent"}`}>{i + 1}.</span>
                 <div>
                   <h3 className="text-lg font-semibold text-foreground">{t}</h3>
                   <p className="mt-1 max-w-xl leading-relaxed text-foreground-muted">{d}</p>
@@ -81,6 +82,10 @@ export default function LandingPage() {
               </li>
             ))}
           </ol>
+        </div>
+        <div className="mx-auto max-w-6xl px-6 pb-16">
+          <FlowDiagram />
+          <p className="mt-2 text-center text-xs text-foreground-subtle">Hover a step for a note.</p>
         </div>
       </section>
 
@@ -129,6 +134,18 @@ export default function LandingPage() {
               </div>
             ))}
           </dl>
+        </div>
+      </section>
+
+      <section className="border-t border-border">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 py-20 lg:grid-cols-[1fr_1.1fr]">
+          <div>
+            <h2 className="text-3xl text-foreground sm:text-4xl">What the company sees</h2>
+            <p className="mt-4 max-w-md leading-relaxed text-foreground-muted">
+              Every exam gets its own page with the score spread, pass rate and a row per candidate. Open a row to see the session log next to the answers.
+            </p>
+          </div>
+          <DashboardMock />
         </div>
       </section>
 

@@ -34,7 +34,7 @@
   --foreground-muted: 177 169 155;
   --foreground-subtle: 125 118 106;
   --accent: 236 120 66;
-  --accent-2: 236 120 66;
+  --accent-2: 94 196 184;
   --accent-hover: 244 140 90;
   --accent-foreground: 23 21 18;
   --accent-muted: rgb(236 120 66 / 0.14);
@@ -65,7 +65,7 @@
   --foreground-muted: 88 82 72;
   --foreground-subtle: 134 127 115;
   --accent: 184 62 20;
-  --accent-2: 184 62 20;
+  --accent-2: 15 112 110;
   --accent-hover: 158 50 12;
   --accent-foreground: 255 252 246;
   --accent-muted: rgb(184 62 20 / 0.09);
@@ -264,3 +264,16 @@
 .tilt-glare:hover::after { opacity: 1; }
 .tilt .tilt-pop { transform: translateZ(28px); transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 @media (prefers-reduced-motion: reduce) { .tilt, .tilt:hover { transform: none !important; } }
+
+/* Illustration motion */
+.art-flow { animation: artFlow 1.4s linear infinite; }
+.art-node { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); transform-box: fill-box; }
+.art-note { transition: opacity 0.2s ease; }
+.art-bar { transform-origin: left; animation: artGrow 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; transition: opacity 0.2s ease; }
+.art-bar-v { transform-box: fill-box; transform-origin: bottom; animation: artRise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.art-float { animation: artBob 4s ease-in-out infinite; }
+.art-spot:hover .art-bar-v { animation: artRise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes artFlow { to { stroke-dashoffset: -12; } }
+@keyframes artGrow { from { transform: scaleX(0); } }
+@keyframes artRise { from { transform: scaleY(0); } }
+@keyframes artBob { 50% { transform: translateY(-3px); } }

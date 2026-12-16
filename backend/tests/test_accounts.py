@@ -151,7 +151,7 @@ def test_admin_login_requires_mfa(client):
     assert client.post("/api/v1/albus/login", json={"email": "admin@albus-test.dev", "password": "wrong"}).status_code == 401
 
 
-def test_demo_seed_accounts(monkeypatch):
+def test_demo_mode_accounts_search_and_invite(monkeypatch):
     from unittest.mock import patch
 
     from fastapi.testclient import TestClient
@@ -160,12 +160,23 @@ def test_demo_seed_accounts(monkeypatch):
     from app.config import settings
     from app.main import app
 
-    monkeypatch.setattr(settings, "DEMO_SEED_PASSWORD", "DemoPass2026")
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
     with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
-        s = c.post("/api/v1/auth/student/login", json={"username": "demo.student@albus-demo.dev", "password": "DemoPass2026"})
+        s = c.post("/api/v1/auth/student/login", json={"username": "test@student", "password": "test@student123"})
         assert s.status_code == 200, s.text
-        h = {"Authorization": f"Bearer {s.json()['access_token']}"}
-        me = c.get("/api/v1/student/me", headers=h).json()
+        me = c.get("/api/v1/student/me", headers={"Authorization": f"Bearer {s.json()['access_token']}"}).json()
         assert is_valid(me["albus_id"])
-        co = c.post("/api/v1/auth/company/login", json={"email": "demo.company@albus-demo.dev", "password": "DemoPass2026"})
-        assert co.status_code == 200 and co.json()["mfa_setup_required"], co.text
+
+        co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"})
+        assert co.status_code == 200 and "access_token" in co.json(), co.text
+        h = {"Authorization": f"Bearer {co.json()['access_token']}"}
+        hits = c.get("/api/v1/company/students/search", params={"q": me["albus_id"][:4]}, headers=h).json()
+        assert any(x["albus_id"] == me["albus_id"] for x in hits["results"])
+        exams = c.get("/api/v1/company/assessments", headers=h).json()
+        sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exams[0]["id"]}, headers=h)
+        assert sent.status_code == 200, sent.text
+
+        ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"})
+        assert ad.status_code == 200 and "access_token" in ad.json(), ad.text
+        rows = c.get("/api/v1/albus/invitations", headers={"Authorization": f"Bearer {ad.json()['access_token']}"}).json()
+        assert rows and rows[0]["albus_id"] == me["albus_id"] and rows[0]["company_name"] == "Demo Company"

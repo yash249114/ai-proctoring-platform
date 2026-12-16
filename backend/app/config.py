@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     # ── Super Admin ──
     ALBUS_EMAIL: str = "yaswanthrajmouli@albus.ai"
     ALBUS_PASSWORD: str = ""
-    DEMO_SEED_PASSWORD: str = ""  # set to create demo company + student accounts
+    DEMO_MODE: bool = False  # seeds fixed demo accounts (test@company.com, test@student, admin@yash). Never on a public deployment
 
     # ── OpenRouter / LLM ──
     OPENROUTER_API_KEY: str = ""

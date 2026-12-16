@@ -28,7 +28,8 @@ export default {
         accent: {
           DEFAULT: "rgb(var(--accent) / <alpha-value>)",
           hover: "rgb(var(--accent-hover) / <alpha-value>)",
-          muted: "var(--accent-muted)",
+          2: "rgb(var(--accent-2) / <alpha-value>)",
+        muted: "var(--accent-muted)",
           foreground: "rgb(var(--accent-foreground) / <alpha-value>)",
         },
         success: { DEFAULT: "rgb(var(--success) / <alpha-value>)", muted: "var(--success-muted)" },

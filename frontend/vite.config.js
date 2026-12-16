@@ -14,6 +14,7 @@ export default defineConfig({
       '/uploads': { target: 'http://127.0.0.1:8000' },
     },
   },
+  preview: { port: 4173, host: '127.0.0.1', allowedHosts: true },
   test: {
     globals: true,
     environment: 'jsdom',
