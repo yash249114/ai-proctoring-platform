@@ -7,9 +7,8 @@ export function ThemeProvider({ children }) {
     if (typeof window !== "undefined") {
       const stored = localStorage.getItem("albus-theme");
       if (stored) return stored;
-      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     }
-    return "dark";
+    return "light";
   });
 
   useEffect(() => {
