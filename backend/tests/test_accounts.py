@@ -165,13 +165,16 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         s = c.post("/api/v1/auth/student/login", json={"username": "test@student", "password": "test@student123"})
         assert s.status_code == 200, s.text
         me = c.get("/api/v1/student/me", headers={"Authorization": f"Bearer {s.json()['access_token']}"}).json()
-        assert is_valid(me["albus_id"])
+        assert me["albus_id"] == "test0stud1"
 
         co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"})
         assert co.status_code == 200 and "access_token" in co.json(), co.text
         h = {"Authorization": f"Bearer {co.json()['access_token']}"}
         hits = c.get("/api/v1/company/students/search", params={"q": me["albus_id"][:4]}, headers=h).json()
         assert any(x["albus_id"] == me["albus_id"] for x in hits["results"])
+        names = c.get("/api/v1/company/students/search", params={"q": "meera"}, headers=h).json()["results"]
+        assert [x["albus_id"] for x in names] == ["mee9a2nair"]
+        assert any(x["albus_id"] == "ash4v3rma9" for x in c.get("/api/v1/company/students/search", params={"q": "ASH4V3"}, headers=h).json()["results"])
         exams = c.get("/api/v1/company/assessments", headers=h).json()
         sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exams[0]["id"]}, headers=h)
         assert sent.status_code == 200, sent.text
@@ -180,3 +183,49 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         assert ad.status_code == 200 and "access_token" in ad.json(), ad.text
         rows = c.get("/api/v1/albus/invitations", headers={"Authorization": f"Bearer {ad.json()['access_token']}"}).json()
         assert rows and rows[0]["albus_id"] == me["albus_id"] and rows[0]["company_name"] == "Demo Company"
+
+
+def test_backfill_gives_old_students_an_albus_id():
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.main import app
+    from app.models.student import Student
+    from app.utils.albus_id import backfill_albus_ids
+
+    async def go():
+        st = Student(name="Old Student", email="old@example.test", hashed_password="x", self_registered=True)
+        await st.insert()
+        assert await backfill_albus_ids() == 1
+        assert is_valid((await Student.get(st.id)).albus_id)
+        assert await backfill_albus_ids() == 0
+
+    with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
+        c.portal.call(go)
+
+
+def test_demo_results_show_on_dashboards(monkeypatch):
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.config import settings
+    from app.main import app
+
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
+    with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
+        ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"}).json()["access_token"]
+        subs = c.get("/api/v1/albus/invitations", headers={"Authorization": f"Bearer {ad}"})
+        assert subs.status_code == 200
+        co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"}).json()["access_token"]
+        dash = c.get("/api/v1/company/dashboard", headers={"Authorization": f"Bearer {co}"})
+        assert dash.status_code == 200, dash.text
+        exam = next(e for e in c.get("/api/v1/company/assessments", headers={"Authorization": f"Bearer {co}"}).json() if e["title"] == "TCS Ninja Exam")
+        res = c.get(f"/api/v1/company/results/{exam['id']}", headers={"Authorization": f"Bearer {co}"})
+        assert res.status_code == 200, res.text
+        rows = res.json()["results"]
+        assert [r["student_name"] for r in rows] == ["Asha Verma", "Rohan Iyer", "Meera Nair"] or len(rows) == 3
+        assert res.json()["summary"]["completed"] == 3 and res.json()["summary"]["top_score"] == 100

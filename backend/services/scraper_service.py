@@ -1,6 +1,10 @@
 """Scraper service — fetches coding problems from popular competitive programming sites."""
 
+import json
 import logging
+import re
+from urllib.parse import urlparse
+
 import httpx
 from bs4 import BeautifulSoup
 
@@ -18,32 +22,87 @@ def _clean(text: str) -> str:
     return " ".join(text.split()).strip() if text else ""
 
 
-def _scrape_leetcode_graphql(data: dict) -> dict:
-    if not data or "data" not in data or "question" not in data["data"] or not data["data"]["question"]:
-        return {"error": "Could not extract LeetCode question data."}
-    
-    question = data["data"]["question"]
-    title = question.get("title", "")
-    content_html = question.get("content", "")
-    
-    soup = BeautifulSoup(content_html, "html.parser")
-    description = ""
+def _lc_text(html: str) -> str:
+    soup = BeautifulSoup(html or "", "html.parser")
+    for sup in soup.find_all("sup"):
+        sup.replace_with("^" + sup.get_text())
+    for sub in soup.find_all("sub"):
+        sub.replace_with("_" + sub.get_text())
+    for br in soup.find_all("br"):
+        br.replace_with("\n")
+    for tag in soup.find_all(["p", "pre", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4"]):
+        tag.insert_before("\n")
+        tag.insert_after("\n")
+    text = soup.get_text("").replace("\xa0", " ")
+    lines = [ln.strip() for ln in text.split("\n")]
+    return "\n".join(ln for ln in lines if ln)
+
+
+_EX = re.compile(
+    r"Input:\s*(?P<i>.*?)\s*Output:\s*(?P<o>.*?)(?:\s*Explanation:\s*(?P<e>.*?))?(?=\n\s*Example\s*\d+\s*:|\n\s*Constraints\s*:|\n\s*Follow[- ]?up|\Z)",
+    re.S,
+)
+
+
+def _lc_stdin(example_testcases: str, meta: str) -> list[str]:
+    """Split LeetCode's raw example testcases into one stdin block per example."""
+    try:
+        n = max(1, len(json.loads(meta or "{}").get("params", [])))
+    except Exception:
+        n = 1
+    lines = [ln for ln in (example_testcases or "").split("\n") if ln != ""]
+    return ["\n".join(lines[i:i + n]) for i in range(0, len(lines), n)]
+
+
+def parse_leetcode_question(q: dict) -> dict:
+    """Turn a LeetCode GraphQL `question` object into the fields our question form uses."""
+    text = _lc_text(q.get("content") or "")
+    m = re.search(r"\n?\s*Example\s*\d+\s*:", text)
+    description = text[: m.start()].strip() if m else text
     constraints = ""
-    sample_input = ""
-    sample_output = ""
-    
-    # Very basic parsing of HTML content
-    # In Leetcode GraphQL, content contains p tags and pre tags.
-    description = _clean(soup.get_text())
-    
+    c = re.search(r"Constraints\s*:\s*(.*?)(?=\n\s*Follow[- ]?up|\Z)", text, re.S)
+    if c:
+        constraints = c.group(1).strip()
+    follow = re.search(r"(Follow[- ]?up.*)", text, re.S)
+    if follow:
+        description = (description + "\n\n" + follow.group(1).strip()).strip()
+    examples = [
+        {"input": " ".join(x.group("i").split()), "output": " ".join(x.group("o").split()), "explanation": " ".join((x.group("e") or "").split())}
+        for x in _EX.finditer(text)
+    ]
+    stdin = _lc_stdin(q.get("exampleTestcases") or "", q.get("metaData") or "")
+    for i, ex in enumerate(examples):
+        ex["stdin"] = stdin[i] if len(stdin) == len(examples) else ""
+    first = examples[0] if examples else {}
     return {
-        "title": title,
+        "title": q.get("title", ""),
         "description": description,
         "constraints": constraints,
-        "sample_input": sample_input,
-        "sample_output": sample_output,
-        "explanation": ""
+        "difficulty": (q.get("difficulty") or "").lower(),
+        "tags": [t["name"] for t in (q.get("topicTags") or []) if t.get("name")],
+        "examples": examples,
+        "sample_input": first.get("stdin") or first.get("input", ""),
+        "sample_output": first.get("output", ""),
+        "explanation": first.get("explanation", ""),
     }
+
+
+def _scrape_leetcode_graphql(data: dict) -> dict:
+    q = ((data or {}).get("data") or {}).get("question")
+    if not q:
+        return {"error": "LeetCode has no problem at that URL. Check the link."}
+    if not q.get("content"):
+        return {"error": "This LeetCode problem is premium-only, so its statement can't be read. Paste it by hand."}
+    return parse_leetcode_question(q)
+
+
+def _leetcode_slug(url: str) -> str | None:
+    parts = [p for p in urlparse(url if "//" in url else "https://" + url).path.split("/") if p]
+    if "problems" in parts:
+        i = parts.index("problems")
+        if i + 1 < len(parts):
+            return parts[i + 1]
+    return None
 
 
 def _scrape_geeksforgeeks(soup: BeautifulSoup) -> dict:
@@ -100,35 +159,29 @@ def _scrape_codeforces(soup: BeautifulSoup) -> dict:
 
 async def scrape_question(url: str) -> dict:
     """Scrape a coding problem from a supported URL. Returns dict or {error: ...}."""
+    url = (url or "").strip()
+    if url and "//" not in url:
+        url = "https://" + url
     domain = url.lower()
     try:
         if "leetcode.com" in domain:
-            # Extract title slug from url
-            # e.g. https://leetcode.com/problems/two-sum/ -> two-sum
-            parts = [p for p in url.split("/") if p]
-            if "problems" in parts:
-                idx = parts.index("problems")
-                if idx + 1 < len(parts):
-                    title_slug = parts[idx + 1]
-                    graphql_url = "https://leetcode.com/graphql"
-                    payload = {
-                        "operationName": "questionData",
-                        "variables": {"titleSlug": title_slug},
-                        "query": "query questionData($titleSlug: String!) { question(titleSlug: $titleSlug) { title content difficulty } }"
-                    }
-                    lc_headers = {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                        "Content-Type": "application/json",
-                        "Referer": "https://leetcode.com/",
-                        "Origin": "https://leetcode.com"
-                    }
-                    async with httpx.AsyncClient(timeout=15) as client:
-                        resp = await client.post(graphql_url, json=payload, headers=lc_headers)
-                        resp.raise_for_status()
-                        data = resp.json()
-                        result = _scrape_leetcode_graphql(data)
-                        result["source_url"] = url
-                        return result
+            slug = _leetcode_slug(url)
+            if not slug:
+                return {"error": "Use a problem link like https://leetcode.com/problems/two-sum/"}
+            payload = {
+                "operationName": "questionData",
+                "variables": {"titleSlug": slug},
+                "query": "query questionData($titleSlug: String!) { question(titleSlug: $titleSlug) { title content difficulty isPaidOnly topicTags { name } exampleTestcases metaData } }",
+            }
+            lc_headers = {**HEADERS, "Content-Type": "application/json", "Referer": f"https://leetcode.com/problems/{slug}/", "Origin": "https://leetcode.com"}
+            async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+                resp = await client.post("https://leetcode.com/graphql", json=payload, headers=lc_headers)
+            if resp.status_code in (403, 429):
+                return {"error": "LeetCode blocked this server (HTTP %d). Try again in a minute, or paste the problem by hand." % resp.status_code}
+            resp.raise_for_status()
+            result = _scrape_leetcode_graphql(resp.json())
+            result["source_url"] = url
+            return result
 
         async with httpx.AsyncClient(headers=HEADERS, follow_redirects=True, timeout=15) as client:
             resp = await client.get(url)

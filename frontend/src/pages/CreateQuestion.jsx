@@ -55,8 +55,11 @@ export default function CreateQuestion() {
     try {
       const { data } = await api.post("/scraper/fetch", { url });
       if (data.error) return setError(data.error);
-      setForm((f) => ({ ...f, type: "coding", title: data.title || f.title, description: data.description || f.description, constraints: data.constraints || f.constraints, explanation: data.explanation || f.explanation, source_url: data.source_url || url }));
-      if (data.sample_input || data.sample_output) setCases((cs) => [{ input: data.sample_input || "", expected_output: data.sample_output || "", hidden: false }, ...cs.slice(1)]);
+      setForm((f) => ({ ...f, type: "coding", title: data.title || f.title, description: data.description || f.description, constraints: data.constraints || f.constraints, explanation: data.explanation || f.explanation,
+        difficulty: ["easy", "medium", "hard"].includes(data.difficulty) ? data.difficulty : f.difficulty, tags: data.tags?.length ? data.tags.join(", ") : f.tags, source_url: data.source_url || url }));
+      const ex = data.examples?.length ? data.examples.map((e) => ({ input: e.stdin || e.input, expected_output: e.output, hidden: false }))
+        : data.sample_input || data.sample_output ? [{ input: data.sample_input || "", expected_output: data.sample_output || "", hidden: false }] : [];
+      if (ex.length) setCases([...ex, emptyCase(true)]);
       showToast("Imported. Review before saving.", "success");
     } catch (e) {
       setError(errMsg(e, "Failed to fetch question"));
