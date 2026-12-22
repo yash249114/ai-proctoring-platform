@@ -6,7 +6,7 @@ import Card from "../components/ui/Card";
 
 const values = [
   { icon: Scale, t: "Fair by default", d: "Every candidate gets the same problem, the same limits and the same judge. Scores come from test cases, not impressions." },
-  { icon: Zap, t: "Fast feedback", d: "Code runs in milliseconds. Results arrive the moment an assessment is submitted." },
+  { icon: Zap, t: "Fast feedback", d: "Candidates can run their code while they work. Grading starts as soon as they submit." },
   { icon: Lock, t: "Secure by design", d: "Untrusted code runs in a locked-down sandbox with no network, capped memory and strict timeouts." },
   { icon: Heart, t: "Respect for candidates", d: "Clear rules up front, autosave, resumable sessions and a calm, focused interface." },
 ];

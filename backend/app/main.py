@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from beanie import init_beanie
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from motor.motor_asyncio import AsyncIOMotorClient
 
 from app.utils.albus_id import backfill_albus_ids
@@ -49,7 +50,7 @@ from app.models.session import ExamSession
 from app.models.student import Student
 from app.models.submission import Submission
 from app.models.user_session import UserSession
-from app.storage.base import storage
+from app.storage.base import LocalStorage, storage
 from app.workers.tasks import start_scheduler, stop_scheduler
 
 from app.api.v1.routers import auth_mfa as v1_auth_mfa_router
@@ -148,6 +149,11 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 
 # ── Storage ──
 logger.info("Storage backend: %s", type(storage).__name__)
+if isinstance(storage, LocalStorage):
+    # Question images only. Webcam snapshots live beside them and must stay private.
+    images = storage.base_dir / "questions"
+    images.mkdir(parents=True, exist_ok=True)
+    app.mount("/uploads/questions", StaticFiles(directory=images), name="question-images")
 
 # ── Admin portal (no /api/v1 prefix — separate from public) ──
 app.include_router(admin_router.router)

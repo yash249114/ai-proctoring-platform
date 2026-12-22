@@ -55,12 +55,10 @@ export default function CreateQuestion() {
     try {
       const { data } = await api.post("/scraper/fetch", { url });
       if (data.error) return setError(data.error);
-      setForm((f) => ({ ...f, type: "coding", title: data.title || f.title, description: data.description || f.description, constraints: data.constraints || f.constraints, explanation: data.explanation || f.explanation,
-        difficulty: ["easy", "medium", "hard"].includes(data.difficulty) ? data.difficulty : f.difficulty, tags: data.tags?.length ? data.tags.join(", ") : f.tags, source_url: data.source_url || url }));
-      const ex = data.examples?.length ? data.examples.map((e) => ({ input: e.stdin || e.input, expected_output: e.output, hidden: false }))
-        : data.sample_input || data.sample_output ? [{ input: data.sample_input || "", expected_output: data.sample_output || "", hidden: false }] : [];
-      if (ex.length) setCases([...ex, emptyCase(true)]);
-      showToast("Imported. Review before saving.", "success");
+      setForm((f) => ({ ...f, type: "coding", title: data.title || f.title, description: data.description || f.description, constraints: data.constraints || f.constraints, explanation: data.explanation || f.explanation, source_url: data.source_url || url, difficulty: data.difficulty || f.difficulty, tags: data.tags?.length ? data.tags.join(", ") : f.tags }));
+      if (data.test_cases?.length) setCases([...data.test_cases.map((c) => ({ ...c, hidden: false })), emptyCase(true)]);
+      else if (data.sample_input || data.sample_output) setCases((cs) => [{ input: data.sample_input || "", expected_output: data.sample_output || "", hidden: false }, ...cs.slice(1)]);
+      showToast(data.test_cases?.length || data.sample_output ? "Imported with sample cases. Add hidden cases before saving." : "Imported, but no sample cases were found. Add them before saving.", "success");
     } catch (e) {
       setError(errMsg(e, "Failed to fetch question"));
     } finally {
@@ -136,7 +134,7 @@ export default function CreateQuestion() {
         actions={<Button form="qform" type="submit" icon={Save} loading={saving}>Save question</Button>}
       />
 
-      <form id="qform" onSubmit={submit} className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <form id="qform" onSubmit={submit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="space-y-6">
           <FormError>{error}</FormError>
 

@@ -23,3 +23,6 @@ Thumbs.db
 .pytest_cache/
 backend/uploads/
 *.backup
+
+backend/.demo_secret
+backend/app/uploads/

@@ -5,6 +5,7 @@ import DashboardLayout from "../components/layout/DashboardLayout";
 import { showToast } from "../components/ui/Toast";
 import { useAuth } from "../context/AuthContext";
 import useApi from "../hooks/useApi";
+import session from "../lib/session";
 import { cn } from "../lib/cn";
 
 const BASE = import.meta.env.VITE_API_URL || "/api/v1";
@@ -72,7 +73,7 @@ export default function Assistant() {
     try {
       const res = await fetch(`${BASE}/ai/chat`, {
         method: "POST", signal: ctrl.signal,
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.get("token")}` },
         body: JSON.stringify({ model: active.id, messages: history.map(({ role, content: c }) => ({ role, content: c })) }),
       });
       if (!res.ok) {

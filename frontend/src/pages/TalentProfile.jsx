@@ -43,7 +43,7 @@ export default function TalentProfile() {
     <DashboardLayout title="Student profile">
       <button onClick={() => navigate("/company/students")} className="mb-6 inline-flex items-center gap-1.5 text-[13px] text-foreground-muted hover:text-foreground"><ArrowLeft size={14} /> Back to search</button>
       {loading ? <CardSkeleton /> : error ? <Card><EmptyState icon={Fingerprint} title="Student not found" description={error} /></Card> : s && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-6">
             <Card className="relative overflow-hidden p-6 sm:p-8">
               <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-accent/20 blur-3xl" />

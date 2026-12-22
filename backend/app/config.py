@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import ClassVar
 
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
+
+# A Gemini key works through Google's OpenAI-compatible endpoint, so it can stand in for OpenRouter.
+if os.getenv("GEMINI_API_KEY") and not os.getenv("OPENROUTER_API_KEY"):
+    os.environ["OPENROUTER_API_KEY"] = os.environ["GEMINI_API_KEY"]
+    os.environ["OPENROUTER_BASE_URL"] = "https://generativelanguage.googleapis.com/v1beta/openai"
+    os.environ["OPENROUTER_MODEL"] = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+    os.environ["CHAT_MODELS"] = os.getenv("GEMINI_CHAT_MODELS", "gemini-flash-latest,gemini-flash-lite-latest")
 
 
 class Settings(BaseSettings):
@@ -55,11 +66,10 @@ class Settings(BaseSettings):
 
     # ── AI assistant ──
     CHAT_MODELS: str = (
-        "meta-llama/llama-3.3-70b-instruct:free,"
-        "deepseek/deepseek-chat-v3-0324:free,"
-        "google/gemma-3-27b-it:free,"
-        "mistralai/mistral-small-3.1-24b-instruct:free,"
-        "qwen/qwen-2.5-72b-instruct:free"
+        "google/gemma-4-31b-it:free,"
+        "z-ai/glm-5.3:free,"
+        "nvidia/nemotron-3-ultra-550b-a55b:free,"
+        "nvidia/nemotron-3.5-lightning:free"
     )
 
     # ── Rate Limiting ──
@@ -76,7 +86,7 @@ class Settings(BaseSettings):
     # ── OpenRouter / LLM ──
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
-    OPENROUTER_MODEL: str = "google/gemma-3-12b-it:free"
+    OPENROUTER_MODEL: str = "google/gemma-4-31b-it:free"
 
     # ── Email ──
     MAIL_USERNAME: str = ""
@@ -128,6 +138,7 @@ class Settings(BaseSettings):
     EXECUTION_MAX_MEMORY_MB: int = 256
     EXECUTION_MAX_OUTPUT_SIZE: int = 65536  # 64KB
     EXECUTION_BACKEND: str = "local"  # "local" (rlimit subprocess) | "docker"
+    EXECUTION_DOCKER_CMD: str = "docker"  # Windows without Docker Desktop: "wsl -d Ubuntu --exec docker"
     EXECUTION_ENABLED: bool = True
 
     # ── Background Tasks ──

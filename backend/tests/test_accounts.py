@@ -165,18 +165,17 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         s = c.post("/api/v1/auth/student/login", json={"username": "test@student", "password": "test@student123"})
         assert s.status_code == 200, s.text
         me = c.get("/api/v1/student/me", headers={"Authorization": f"Bearer {s.json()['access_token']}"}).json()
-        assert me["albus_id"] == "test0stud1"
+        assert me["albus_id"] == "lyt6f6r0hb"
 
         co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"})
         assert co.status_code == 200 and "access_token" in co.json(), co.text
         h = {"Authorization": f"Bearer {co.json()['access_token']}"}
         hits = c.get("/api/v1/company/students/search", params={"q": me["albus_id"][:4]}, headers=h).json()
         assert any(x["albus_id"] == me["albus_id"] for x in hits["results"])
-        names = c.get("/api/v1/company/students/search", params={"q": "meera"}, headers=h).json()["results"]
-        assert [x["albus_id"] for x in names] == ["mee9a2nair"]
-        assert any(x["albus_id"] == "ash4v3rma9" for x in c.get("/api/v1/company/students/search", params={"q": "ASH4V3"}, headers=h).json()["results"])
-        exams = c.get("/api/v1/company/assessments", headers=h).json()
-        sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exams[0]["id"]}, headers=h)
+        assert c.get("/api/v1/company/assessments", headers=h).json() == []  # sign-ins only, no example data
+        q = c.post("/api/v1/questions/create", data={"type": "mcq", "title": "2+2", "options": '["3","4"]', "correct_answer": "4"}, headers=h).json()
+        exam = c.post("/api/v1/assessments/create", json={"title": "Maths", "question_ids": [q["question_id"]], "duration_minutes": 5}, headers=h).json()
+        sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exam["assessment_id"]}, headers=h)
         assert sent.status_code == 200, sent.text
 
         ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"})
@@ -206,7 +205,8 @@ def test_backfill_gives_old_students_an_albus_id():
         c.portal.call(go)
 
 
-def test_demo_results_show_on_dashboards(monkeypatch):
+def test_demo_mode_creates_no_example_data(monkeypatch):
+    """Demo mode adds the three sign-ins only: dashboards start empty, with no invented people or results."""
     from unittest.mock import patch
 
     from fastapi.testclient import TestClient
@@ -218,14 +218,9 @@ def test_demo_results_show_on_dashboards(monkeypatch):
     monkeypatch.setattr(settings, "DEMO_MODE", True)
     with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
         ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"}).json()["access_token"]
-        subs = c.get("/api/v1/albus/invitations", headers={"Authorization": f"Bearer {ad}"})
-        assert subs.status_code == 200
+        stats = c.get("/api/v1/albus/stats", headers={"Authorization": f"Bearer {ad}"}).json()
+        assert (stats["total_students"], stats["total_submissions"], stats["total_assessments"]) == (1, 0, 0)
         co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"}).json()["access_token"]
-        dash = c.get("/api/v1/company/dashboard", headers={"Authorization": f"Bearer {co}"})
-        assert dash.status_code == 200, dash.text
-        exam = next(e for e in c.get("/api/v1/company/assessments", headers={"Authorization": f"Bearer {co}"}).json() if e["title"] == "TCS Ninja Exam")
-        res = c.get(f"/api/v1/company/results/{exam['id']}", headers={"Authorization": f"Bearer {co}"})
-        assert res.status_code == 200, res.text
-        rows = res.json()["results"]
-        assert [r["student_name"] for r in rows] == ["Asha Verma", "Rohan Iyer", "Meera Nair"] or len(rows) == 3
-        assert res.json()["summary"]["completed"] == 3 and res.json()["summary"]["top_score"] == 100
+        h = {"Authorization": f"Bearer {co}"}
+        assert c.get("/api/v1/company/dashboard", headers=h).json()["stats"]["submissions"] == 0
+        assert c.get("/api/v1/company/students/search", params={"q": "meera"}, headers=h).json()["results"] == []

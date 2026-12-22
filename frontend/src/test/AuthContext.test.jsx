@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import session from '../lib/session';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 
 function wrapper({ children }) {
@@ -14,6 +15,21 @@ function wrapper({ children }) {
 describe('AuthContext', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('keeps this tab signed in when another tab signs in as someone else', async () => {
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    await act(async () => {
+      await result.current.login('company-token', 'company');
+    });
+    localStorage.setItem('token', 'student-token');
+    localStorage.setItem('role', 'student');
+
+    expect(session.get('token')).toBe('company-token');
+    act(() => result.current.logout());
+    expect(session.get('token')).toBeNull();
+    expect(localStorage.getItem('token')).toBe('student-token');
   });
 
   it('starts with no user', () => {

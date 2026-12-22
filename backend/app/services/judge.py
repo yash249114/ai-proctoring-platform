@@ -8,6 +8,8 @@ Two sandbox backends:
 from __future__ import annotations
 
 import asyncio
+import json
+import logging
 import os
 import re
 import shutil
@@ -18,6 +20,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.config import settings
+from app.core.exceptions import ServiceUnavailableError
+
+logger = logging.getLogger(__name__)
 
 ACCEPTED = "accepted"
 WRONG_ANSWER = "wrong_answer"
@@ -136,7 +141,12 @@ def outputs_match(actual: str, expected: str) -> bool:
     a, e = normalize_output(actual), normalize_output(expected)
     if a == e:
         return True
-    return a.split() == e.split()
+    if a.split() == e.split():
+        return True
+    try:  # "[0, 1]" and "[0,1]" are the same answer
+        return json.loads(a) == json.loads(e)
+    except ValueError:
+        return False
 
 
 def _truncate(text: str, limit: int = 4000) -> str:
@@ -171,30 +181,85 @@ def _sandbox_env() -> dict:
     }
 
 
+# Caps how many sandboxes run at once, across all users.
+_slots = asyncio.Semaphore(4)
+_docker_seen: tuple[bool, float] | None = None  # (engine answered, when we asked)
+
+
+async def docker_ready() -> bool:
+    """Whether the Docker engine answers. A yes is kept; a no is asked again after 30 seconds."""
+    global _docker_seen
+    if _docker_seen and (_docker_seen[0] or time.monotonic() - _docker_seen[1] < 30):
+        return _docker_seen[0]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *settings.EXECUTION_DOCKER_CMD.split(), "info", "--format", "{{.ServerVersion}}",
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+        )
+        ok = await asyncio.wait_for(proc.wait(), 20) == 0
+    except (OSError, asyncio.TimeoutError):
+        ok = False
+    if not ok:
+        logger.warning("EXECUTION_BACKEND=docker but Docker isn't answering")
+    _docker_seen = (ok, time.monotonic())
+    return ok
+
+
+def _docker_cmd(cmd: list[str], workdir: Path, limit_as: bool, image: str, timeout: float) -> list[str]:
+    """Wrap a command in a throwaway container: no network, no capabilities, read-only root, capped memory."""
+    docker = settings.EXECUTION_DOCKER_CMD.split()
+    mount = str(workdir)
+    if docker[0].startswith("wsl"):
+        mount = f"/mnt/{workdir.drive[0].lower()}{workdir.as_posix()[2:]}"
+    # Java and Node cap their own heap, and need headroom above it for the runtime itself.
+    memory = settings.EXECUTION_MAX_MEMORY_MB + (0 if limit_as else 256)
+    return [
+        *docker, "run", "--rm", "-i", "--pull", "never", "--network", "none",
+        f"--memory={memory}m", f"--memory-swap={memory}m", "--pids-limit=128", "--cpus=1",
+        "--cap-drop=ALL", "--security-opt=no-new-privileges", "--user=65534:65534",
+        "--read-only", "--tmpfs=/tmp:size=64m", "-v", f"{mount}:/w", "-w", "/w", image,
+        # Killing the docker client leaves the container running, so the limit is enforced inside it.
+        "timeout", "-s", "KILL", str(timeout), *cmd,
+    ]
+
+
 async def _exec(cmd: list[str], workdir: Path, stdin: str, timeout: float, limit_as: bool, image: str) -> RunResult:
-    if settings.EXECUTION_BACKEND == "docker":
-        cmd = [
-            "docker", "run", "--rm", "-i", "--network", "none",
-            f"--memory={settings.EXECUTION_MAX_MEMORY_MB}m", "--pids-limit=128",
-            "--cpus=1", "-v", f"{workdir}:/w", "-w", "/w", image, *cmd,
-        ]
+    async with _slots:
+        return await _exec_one(cmd, workdir, stdin, timeout, limit_as, image)
+
+
+async def _exec_one(cmd: list[str], workdir: Path, stdin: str, timeout: float, limit_as: bool, image: str) -> RunResult:
+    # Docker when it's asked for and answering. Otherwise the rlimit sandbox, which exists
+    # only on Linux and macOS (Render has no Docker); Windows has no safe fallback.
+    docker = settings.EXECUTION_BACKEND == "docker" and await docker_ready()
+    limit_ms = timeout * 1000
+    if docker:
+        cmd = _docker_cmd(cmd, workdir, limit_as, image, timeout)
         preexec = None
         env = None
-        timeout += 5
+        timeout += 15  # container start-up
+    elif os.name == "nt":
+        # There are no rlimits on Windows, so candidate code would run unprotected.
+        raise ServiceUnavailableError("The code runner needs Docker on Windows, and Docker isn't answering. Try again in a minute.")
     else:
         preexec = _preexec(limit_as)
         env = _sandbox_env()
 
     start = time.perf_counter()
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        cwd=str(workdir),
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-        env=env,
-        preexec_fn=preexec,
-    )
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            cwd=str(workdir),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env=env,
+            preexec_fn=preexec,
+        )
+    except FileNotFoundError as e:
+        if not docker:
+            raise
+        raise ServiceUnavailableError("The code runner is offline. Try again in a minute.") from e
     timed_out = False
     try:
         out, err = await asyncio.wait_for(proc.communicate(stdin.encode()), timeout=timeout)
@@ -212,6 +277,14 @@ async def _exec(cmd: list[str], workdir: Path, stdin: str, timeout: float, limit
     stdout = out[:limit].decode("utf-8", errors="replace")
     stderr = err[:limit].decode("utf-8", errors="replace")
     code = proc.returncode if proc.returncode is not None else -9
+    if docker and code == 125:  # docker itself failed, not the submission
+        logger.error("Sandbox failed to start: %s", stderr[:500])
+        raise ServiceUnavailableError("The code runner is offline. Try again in a minute.")
+    if docker and code == 137:  # killed: by the time limit, else by the memory limit
+        if elapsed >= limit_ms:
+            timed_out = True
+        else:
+            stderr += "\nout of memory"
     # RLIMIT_CPU kills with SIGXCPU (-24) / SIGKILL (-9)
     if code in (-24, 152) or (code == -9 and not timed_out and elapsed >= timeout * 900):
         timed_out = True

@@ -67,6 +67,11 @@ class RateLimitError(AppError):
         super().__init__(detail=detail)
 
 
+class ServiceUnavailableError(AppError):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "service_unavailable"
+
+
 TooManyRequestsError = RateLimitError
 
 
