@@ -7,7 +7,7 @@ export default {
       fontFamily: {
         sans: ['"Geist"', "system-ui", "-apple-system", "sans-serif"],
         mono: ['"Geist Mono"', '"SF Mono"', '"JetBrains Mono"', "monospace"],
-        display: ['"Geist"', "system-ui", "sans-serif"],
+        display: ["Charter", '"Iowan Old Style"', '"Palatino Linotype"', "Georgia", "serif"],
       },
       colors: {
         surface: {
@@ -28,7 +28,8 @@ export default {
         accent: {
           DEFAULT: "rgb(var(--accent) / <alpha-value>)",
           hover: "rgb(var(--accent-hover) / <alpha-value>)",
-          muted: "var(--accent-muted)",
+          2: "rgb(var(--accent-2) / <alpha-value>)",
+        muted: "var(--accent-muted)",
           foreground: "rgb(var(--accent-foreground) / <alpha-value>)",
         },
         success: { DEFAULT: "rgb(var(--success) / <alpha-value>)", muted: "var(--success-muted)" },
@@ -45,14 +46,14 @@ export default {
         tightest: "-0.04em",
       },
       boxShadow: {
-        glow: "0 0 0 1px rgb(var(--accent) / 0.4), 0 8px 32px -8px rgb(var(--accent) / 0.55)",
-        "glow-lg": "0 0 80px -12px rgb(var(--accent) / 0.55)",
+        glow: "var(--shadow-sm)",
+        "glow-lg": "var(--shadow-lg)",
         elevated: "var(--shadow-sm)",
         "elevated-lg": "var(--shadow-lg)",
         inset: "inset 0 1px 0 0 rgb(255 255 255 / 0.06)",
       },
       backgroundImage: {
-        "accent-gradient": "linear-gradient(135deg, rgb(var(--accent)) 0%, rgb(var(--accent-2)) 100%)",
+        "accent-gradient": "linear-gradient(rgb(var(--accent)), rgb(var(--accent)))",
       },
       transitionTimingFunction: {
         "out-expo": "cubic-bezier(0.16, 1, 0.3, 1)",

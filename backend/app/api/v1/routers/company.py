@@ -20,7 +20,7 @@ from app.models.company import Company
 from app.models.login_history import LoginHistory
 from app.models.user_session import UserSession
 from app.api.v1.routers.auth_mfa import mfa_challenge
-from app.core.issue import record_login
+from app.core.issue import issue_tokens, record_login
 from app.schemas.auth import (
     ForgotPasswordRequest,
     LoginRequest,
@@ -29,7 +29,6 @@ from app.schemas.auth import (
     SessionInfo,
 )
 from app.utils.audit import log_auth_event
-from app.utils.captcha import verify_captcha
 from app.utils.email_domains import is_work_email
 from app.utils.password_reset import generate_reset_token, get_reset_expiry, is_reset_token_expired
 
@@ -39,7 +38,6 @@ router = APIRouter(tags=["Company"])
 
 @router.post("/auth/company/register")
 async def register(body: RegisterRequest, request: Request):
-    await verify_captcha(body.captcha_token)
     email = body.email.lower().strip()
     if settings.BLOCK_FREE_EMAIL_DOMAINS and not is_work_email(email):
         raise BadRequestError("Use your company email address. Personal mailboxes (Gmail, Outlook, Yahoo…) are not accepted.")
@@ -67,7 +65,6 @@ async def register(body: RegisterRequest, request: Request):
 
 @router.post("/auth/company/login")
 async def login(body: LoginRequest, request: Request):
-    await verify_captcha(body.captcha_token)
     email = body.email.lower().strip()
 
     company = await Company.find_one(Company.email == email)
@@ -77,12 +74,11 @@ async def login(body: LoginRequest, request: Request):
         raise UnauthorizedError("Invalid credentials")
 
     log_auth_event("company_login_password", email, "company", True)
-    return mfa_challenge("company", company, remember=body.remember_me)
+    return mfa_challenge("company", company, remember=body.remember_me) or await issue_tokens("company", company, request, remember=body.remember_me)
 
 
 @router.post("/auth/company/forgot-password")
 async def forgot_password(body: ForgotPasswordRequest, request: Request):
-    await verify_captcha(body.captcha_token)
 
     company = await Company.find_one(Company.email == body.email)
     if not company:

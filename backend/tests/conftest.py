@@ -13,7 +13,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 # Use a separate test database to avoid polluting dev/prod data
 os.environ.setdefault("DATABASE_NAME", "ai_proctoring_test")
-os.environ.setdefault("RECAPTCHA_SECRET_KEY", "")
 os.environ.setdefault("ALBUS_EMAIL", "admin@albus-test.dev")
 os.environ.setdefault("ALBUS_PASSWORD", "AdminPass123")
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Lock, IdCard, Camera, Wifi, Monitor } from "lucide-react";
 import { motion } from "framer-motion";
@@ -8,7 +8,6 @@ import AuthLayout, { FormError } from "../components/layout/AuthLayout";
 import Button from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { errMsg } from "../lib/cn";
-import Recaptcha from "../components/auth/Recaptcha";
 import MfaStep from "../components/auth/MfaStep";
 
 const checks = [
@@ -23,9 +22,7 @@ export default function StudentLogin() {
   const [form, setForm] = useState({ username: "", password: "", remember_me: true });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [captcha, setCaptcha] = useState(null);
   const [mfa, setMfa] = useState(null);
-  const captchaRef = useRef(null);
 
   const finish = async (data) => {
     await login(data.access_token, "student", { student_id: data.student_id, name: data.name, email: data.email, albus_id: data.albus_id });
@@ -35,15 +32,13 @@ export default function StudentLogin() {
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (!captcha) return setError("Please confirm you're not a robot.");
     setLoading(true);
     try {
-      const { data } = await api.post("/auth/student/login", { ...form, captcha_token: captcha === "disabled" ? null : captcha });
+      const { data } = await api.post("/auth/student/login", { ...form });
       if (data.mfa_token) setMfa({ token: data.mfa_token, mode: "verify" });
       else await finish(data);
     } catch (err) {
       setError(errMsg(err, "Invalid Albus ID or password"));
-      captchaRef.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -52,7 +47,7 @@ export default function StudentLogin() {
   if (mfa) {
     return (
       <AuthLayout title="Two-factor verification" subtitle={form.username} back="/login">
-        <MfaStep mfaToken={mfa.token} mode={mfa.mode} onDone={finish} onCancel={() => { setMfa(null); setCaptcha(null); }} />
+        <MfaStep mfaToken={mfa.token} mode={mfa.mode} onDone={finish} onCancel={() => { setMfa(null); }} />
       </AuthLayout>
     );
   }
@@ -88,7 +83,6 @@ export default function StudentLogin() {
           value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} />
         <Input label="Password" type="password" icon={Lock} placeholder="••••••••" autoComplete="current-password" required
           value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        <Recaptcha ref={captchaRef} onChange={setCaptcha} />
         <Button type="submit" size="lg" className="w-full" loading={loading} iconRight={ArrowRight}>Sign in</Button>
       </form>
     </AuthLayout>

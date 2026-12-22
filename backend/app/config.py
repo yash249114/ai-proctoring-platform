@@ -46,13 +46,6 @@ class Settings(BaseSettings):
     SESSION_LIMIT_PER_USER: int = 10  # max concurrent sessions
     REMEMBER_ME_DAYS: int = 30
 
-    # ── CAPTCHA ──
-    TURNSTILE_SITE_KEY: str = ""
-    TURNSTILE_SECRET_KEY: str = ""
-    # Google's public test pair (always passes) until real keys are set in the environment.
-    RECAPTCHA_SITE_KEY: str = "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
-    RECAPTCHA_SECRET_KEY: str = "6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe"
-
     # ── MFA (TOTP) ──
     MFA_ISSUER: str = "Albus"
     MFA_TOKEN_MINUTES: int = 10
@@ -78,6 +71,7 @@ class Settings(BaseSettings):
     # ── Super Admin ──
     ALBUS_EMAIL: str = "yaswanthrajmouli@albus.ai"
     ALBUS_PASSWORD: str = ""
+    DEMO_MODE: bool = False  # seeds fixed demo accounts (test@company.com, test@student, admin@yash). Never on a public deployment
 
     # ── OpenRouter / LLM ──
     OPENROUTER_API_KEY: str = ""
