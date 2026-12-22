@@ -39,3 +39,14 @@ async def issue_albus_id(student_id: str) -> str:
         except DuplicateKeyError:
             continue
     raise RuntimeError("Could not allocate a unique Albus ID")
+
+
+async def backfill_albus_ids() -> int:
+    """Give an ID to every student created before IDs existed, so companies can find them."""
+    from app.models.student import Student
+
+    missing = await Student.find({"albus_id": None}).to_list()  # also matches a missing field
+    for s in missing:
+        s.albus_id = await issue_albus_id(str(s.id))
+        await s.save()
+    return len(missing)

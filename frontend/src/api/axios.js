@@ -1,4 +1,5 @@
 import axios from "axios";
+import session from "../lib/session";
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "/api/v1",
@@ -7,7 +8,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = session.get("token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   if (config.data instanceof FormData) delete config.headers["Content-Type"];
   return config;
@@ -18,8 +19,7 @@ api.interceptors.response.use(
   (err) => {
     const url = err.config?.url || "";
     if (err.response?.status === 401 && !url.includes("/login")) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("role");
+      session.clear();
       if (!["/", "/login"].includes(window.location.pathname) && !window.location.pathname.endsWith("/login")) {
         window.location.assign("/login");
       }

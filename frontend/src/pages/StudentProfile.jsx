@@ -92,7 +92,7 @@ export default function StudentProfile() {
     <DashboardLayout>
       <PageHeader eyebrow="Profile" title="Student details" description="Companies see this when they look up your Albus ID." />
       {loading || !form ? <CardSkeleton /> : (
-        <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Card as="form" onSubmit={save} className="space-y-5">
             <CardHeader title="About you" description="Keep this current so recruiters can match you to the right roles." />
             <div className="grid gap-4 sm:grid-cols-2">

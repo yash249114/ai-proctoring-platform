@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { wsUrl } from "../api/axios";
+import session from "../lib/session";
 
 export default function useWebSocket(sessionId) {
   const wsRef = useRef(null);
@@ -28,7 +29,7 @@ export default function useWebSocket(sessionId) {
     if (wsRef.current?.readyState === WebSocket.OPEN) return;
 
     setConnectionStatus("connecting");
-    const token = localStorage.getItem("token") || "";
+    const token = session.get("token") || "";
     const url = wsUrl(`/ws/${sessionId}?token=${encodeURIComponent(token)}`);
 
     let ws;

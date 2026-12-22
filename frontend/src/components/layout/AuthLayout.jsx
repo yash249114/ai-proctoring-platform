@@ -32,7 +32,7 @@ export default function AuthLayout({ title, subtitle, children, footer, aside, p
             {footer && <div className="mt-8 text-center text-[13px] text-foreground-muted">{footer}</div>}
           </motion.div>
         </div>
-        <p className="text-center text-xs text-foreground-subtle">Sign-in attempts are rate limited.</p>
+        <p className="text-center text-xs text-foreground-subtle">Company and admin accounts need an authenticator app.</p>
       </div>
 
       <div className="hidden border-l border-border bg-surface-overlay/60 lg:block">

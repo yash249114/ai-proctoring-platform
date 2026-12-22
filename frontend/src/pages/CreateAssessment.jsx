@@ -55,7 +55,7 @@ export default function CreateAssessment() {
   return (
     <DashboardLayout>
       <PageHeader eyebrow="Assessments" title="New assessment" description="Pick questions from your bank, set a time limit, then invite candidates." />
-      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <FormError>{error}</FormError>
           <Card className="space-y-4 animate-slide-up">

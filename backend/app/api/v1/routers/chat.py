@@ -18,11 +18,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["AI assistant"])
 
 LABELS = {
-    "meta-llama/llama-3.3-70b-instruct:free": ("Llama 3.3 70B", "Meta"),
-    "deepseek/deepseek-chat-v3-0324:free": ("DeepSeek V3", "DeepSeek"),
-    "google/gemma-3-27b-it:free": ("Gemma 3 27B", "Google"),
-    "mistralai/mistral-small-3.1-24b-instruct:free": ("Mistral Small 3.1", "Mistral"),
-    "qwen/qwen-2.5-72b-instruct:free": ("Qwen 2.5 72B", "Alibaba"),
+    "google/gemma-4-31b-it:free": ("Gemma 4 31B", "Google"),
+    "z-ai/glm-5.3:free": ("GLM 5.3", "Z.ai"),
+    "nvidia/nemotron-3-ultra-550b-a55b:free": ("Nemotron 3 Ultra", "NVIDIA"),
+    "nvidia/nemotron-3.5-lightning:free": ("Nemotron 3.5 Lightning", "NVIDIA"),
+    "gemini-flash-latest": ("Gemini Flash", "Google"),
+    "gemini-flash-lite-latest": ("Gemini Flash Lite", "Google"),
 }
 
 SYSTEM = {
@@ -62,7 +63,7 @@ async def chat(body: ChatBody, payload: AnyAuthenticated):
     if body.model not in _models():
         raise BadRequestError("Unknown model")
     if not settings.OPENROUTER_API_KEY:
-        raise BadRequestError("The AI assistant is not configured yet (OPENROUTER_API_KEY missing)")
+        raise BadRequestError("The AI assistant is not configured yet (add GEMINI_API_KEY or OPENROUTER_API_KEY to backend/.env)")
 
     messages = [{"role": "system", "content": SYSTEM.get(payload.get("role"), SYSTEM["albus"])}]
     messages += [m.model_dump() for m in body.messages[-20:]]

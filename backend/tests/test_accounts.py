@@ -172,8 +172,10 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         h = {"Authorization": f"Bearer {co.json()['access_token']}"}
         hits = c.get("/api/v1/company/students/search", params={"q": me["albus_id"][:4]}, headers=h).json()
         assert any(x["albus_id"] == me["albus_id"] for x in hits["results"])
-        exams = c.get("/api/v1/company/assessments", headers=h).json()
-        sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exams[0]["id"]}, headers=h)
+        assert c.get("/api/v1/company/assessments", headers=h).json() == []  # sign-ins only, no example data
+        q = c.post("/api/v1/questions/create", data={"type": "mcq", "title": "2+2", "options": '["3","4"]', "correct_answer": "4"}, headers=h).json()
+        exam = c.post("/api/v1/assessments/create", json={"title": "Maths", "question_ids": [q["question_id"]], "duration_minutes": 5}, headers=h).json()
+        sent = c.post(f"/api/v1/company/students/{me['albus_id']}/invite", json={"assessment_id": exam["assessment_id"]}, headers=h)
         assert sent.status_code == 200, sent.text
 
         ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"})

@@ -7,6 +7,7 @@ import Card from "../components/ui/Card";
 import { Input, Textarea } from "../components/ui/Input";
 import { FormError } from "../components/layout/AuthLayout";
 import api from "../api/axios";
+import session from "../lib/session";
 import { cn, errMsg } from "../lib/cn";
 
 const TYPES = [
@@ -18,7 +19,7 @@ const TYPES = [
 ];
 
 export default function ReportPage() {
-  const [form, setForm] = useState({ email: localStorage.getItem("email") || "", issue_type: "bug", description: "" });
+  const [form, setForm] = useState({ email: session.get("email") || "", issue_type: "bug", description: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");

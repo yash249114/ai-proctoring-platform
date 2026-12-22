@@ -7,6 +7,7 @@ import Button from "../ui/Button";
 import { useTheme } from "../../context/ThemeContext";
 import { useAuth } from "../../context/AuthContext";
 import { cn } from "../../lib/cn";
+import { ScrollProgress } from "../art/Motion";
 
 const links = [
   { to: "/#how", label: "How it works" },
@@ -44,7 +45,7 @@ export function MarketingNav() {
             <a
               key={l.to}
               href={l.to}
-              className="px-3 py-1.5 text-sm text-foreground-muted hover:text-foreground hover:underline underline-offset-4"
+              className="link-sweep mx-3 py-1.5 text-sm text-foreground-muted transition-colors duration-200 hover:text-foreground"
             >
               {l.label}
             </a>
@@ -69,6 +70,7 @@ export function MarketingNav() {
           </button>
         </div>
       </div>
+      <ScrollProgress />
       <AnimatePresence>
         {open && (
           <motion.div

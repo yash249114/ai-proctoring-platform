@@ -30,6 +30,8 @@ def _parse_test_cases(raw: Optional[str]) -> list[TestCase]:
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Question"])
 
+IMAGE_TYPES = ("png", "jpg", "jpeg", "gif", "webp")
+
 
 @router.post("/questions/create")
 async def create_question(
@@ -53,7 +55,9 @@ async def create_question(
     company_id = payload.get("company_id")
     image_url = None
     if image and image.filename:
-        ext = image.filename.rsplit(".", 1)[-1] if "." in image.filename else "jpg"
+        ext = image.filename.rsplit(".", 1)[-1].lower() if "." in image.filename else "jpg"
+        if ext not in IMAGE_TYPES:
+            raise BadRequestError(f"Upload an image ({', '.join(IMAGE_TYPES)})")
         fname = f"{uuid.uuid4()}.{ext}"
         content = await image.read()
         image_url = await storage.save(content, fname, subdir="questions")

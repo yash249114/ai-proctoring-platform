@@ -9,7 +9,7 @@ import EmptyState from "../components/ui/EmptyState";
 import Spinner from "../components/ui/Spinner";
 import useDebounce from "../hooks/useDebounce";
 import api from "../api/axios";
-import { cn } from "../lib/cn";
+import { cn, errMsg } from "../lib/cn";
 
 function Highlight({ text, term }) {
   if (!term || !text?.toLowerCase().startsWith(term.toLowerCase())) return <>{text}</>;
@@ -22,6 +22,7 @@ export default function TalentSearch() {
   const term = useDebounce(q.trim(), 200);
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef(null);
 
@@ -29,9 +30,10 @@ export default function TalentSearch() {
     if (!term) { setResults([]); return; }
     let alive = true;
     setLoading(true);
+    setError("");
     api.get("/company/students/search", { params: { q: term } })
       .then((r) => alive && (setResults(r.data.results), setActive(0)))
-      .catch(() => alive && setResults([]))
+      .catch((e) => alive && (setResults([]), setError(errMsg(e, "Search failed. Try again."))))
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
   }, [term]);
@@ -58,7 +60,9 @@ export default function TalentSearch() {
           {term && (
             <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               className="mt-2 overflow-hidden rounded-2xl border border-border-strong bg-surface-raised shadow-elevated-lg">
-              {results.length === 0 && !loading ? (
+              {error ? (
+                <EmptyState compact icon={Users} title="Search didn't work" description={error} />
+              ) : results.length === 0 && !loading ? (
                 <EmptyState compact icon={Users} title="No matching students" description="Check the ID with the student. IDs are 10 characters, letters and numbers." />
               ) : results.map((r, i) => (
                 <button key={r.albus_id} onMouseEnter={() => setActive(i)} onClick={() => open(r)}
