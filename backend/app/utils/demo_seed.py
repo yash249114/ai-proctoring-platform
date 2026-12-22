@@ -9,15 +9,15 @@ from app.core.auth import hash_password, verify_password
 from app.models.albus import Albus
 from app.models.company import Company
 from app.models.student import Student
-from app.models.albus_id import AlbusIdRecord
+from app.utils.albus_id import reserve_albus_id
 
 logger = logging.getLogger(__name__)
 
 DEMO_COMPANY = ("test@company.com", "testpass@company123")
 DEMO_STUDENT = ("test@student", "test@student123")
-DEMO_STUDENT_ALBUS_ID = "lyt6f6r0hb"  # fixed, so it survives a database reset
 DEMO_ADMIN = ("admin@yash", "admin@yash")
 DEMO_EMAILS = {DEMO_COMPANY[0], DEMO_ADMIN[0]}
+DEMO_STUDENT_ID = "lyt6f6r0hb"  # fixed, so it survives a database reset
 
 
 async def _password(doc, pw: str) -> None:
@@ -38,6 +38,7 @@ async def seed_demo_accounts() -> None:
         await company.insert()
     else:
         await _password(company, DEMO_COMPANY[1])
+
     student = await Student.find_one(Student.email == DEMO_STUDENT[0])
     if not student:
         student = Student(name="Test Student", email=DEMO_STUDENT[0], hashed_password=hash_password(DEMO_STUDENT[1]),
@@ -45,10 +46,8 @@ async def seed_demo_accounts() -> None:
         await student.insert()
     else:
         await _password(student, DEMO_STUDENT[1])
-    if not student.albus_id:
-        if not await AlbusIdRecord.find_one(AlbusIdRecord.albus_id == DEMO_STUDENT_ALBUS_ID):
-            await AlbusIdRecord(albus_id=DEMO_STUDENT_ALBUS_ID, student_id=str(student.id)).insert()
-        student.albus_id = DEMO_STUDENT_ALBUS_ID
+    if student.albus_id != DEMO_STUDENT_ID:
+        student.albus_id = await reserve_albus_id(str(student.id), DEMO_STUDENT_ID)
         await student.save()
 
     admin = await Albus.find_one(Albus.email == DEMO_ADMIN[0])

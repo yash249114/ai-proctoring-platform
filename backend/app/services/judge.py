@@ -183,6 +183,26 @@ def _sandbox_env() -> dict:
 
 # Caps how many sandboxes run at once, across all users.
 _slots = asyncio.Semaphore(4)
+_docker_seen: tuple[bool, float] | None = None  # (engine answered, when we asked)
+
+
+async def docker_ready() -> bool:
+    """Whether the Docker engine answers. A yes is kept; a no is asked again after 30 seconds."""
+    global _docker_seen
+    if _docker_seen and (_docker_seen[0] or time.monotonic() - _docker_seen[1] < 30):
+        return _docker_seen[0]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *settings.EXECUTION_DOCKER_CMD.split(), "info", "--format", "{{.ServerVersion}}",
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+        )
+        ok = await asyncio.wait_for(proc.wait(), 20) == 0
+    except (OSError, asyncio.TimeoutError):
+        ok = False
+    if not ok:
+        logger.warning("EXECUTION_BACKEND=docker but Docker isn't answering")
+    _docker_seen = (ok, time.monotonic())
+    return ok
 
 
 def _docker_cmd(cmd: list[str], workdir: Path, limit_as: bool, image: str, timeout: float) -> list[str]:
@@ -209,7 +229,9 @@ async def _exec(cmd: list[str], workdir: Path, stdin: str, timeout: float, limit
 
 
 async def _exec_one(cmd: list[str], workdir: Path, stdin: str, timeout: float, limit_as: bool, image: str) -> RunResult:
-    docker = settings.EXECUTION_BACKEND == "docker"
+    # Docker when it's asked for and answering. Otherwise the rlimit sandbox, which exists
+    # only on Linux and macOS (Render has no Docker); Windows has no safe fallback.
+    docker = settings.EXECUTION_BACKEND == "docker" and await docker_ready()
     limit_ms = timeout * 1000
     if docker:
         cmd = _docker_cmd(cmd, workdir, limit_as, image, timeout)
@@ -218,7 +240,7 @@ async def _exec_one(cmd: list[str], workdir: Path, stdin: str, timeout: float, l
         timeout += 15  # container start-up
     elif os.name == "nt":
         # There are no rlimits on Windows, so candidate code would run unprotected.
-        raise ServiceUnavailableError("The code runner needs Docker on Windows. Set EXECUTION_BACKEND=docker.")
+        raise ServiceUnavailableError("The code runner needs Docker on Windows, and Docker isn't answering. Try again in a minute.")
     else:
         preexec = _preexec(limit_as)
         env = _sandbox_env()

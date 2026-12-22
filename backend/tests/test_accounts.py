@@ -165,7 +165,7 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         s = c.post("/api/v1/auth/student/login", json={"username": "test@student", "password": "test@student123"})
         assert s.status_code == 200, s.text
         me = c.get("/api/v1/student/me", headers={"Authorization": f"Bearer {s.json()['access_token']}"}).json()
-        assert is_valid(me["albus_id"])
+        assert me["albus_id"] == "lyt6f6r0hb"
 
         co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"})
         assert co.status_code == 200 and "access_token" in co.json(), co.text
@@ -182,3 +182,45 @@ def test_demo_mode_accounts_search_and_invite(monkeypatch):
         assert ad.status_code == 200 and "access_token" in ad.json(), ad.text
         rows = c.get("/api/v1/albus/invitations", headers={"Authorization": f"Bearer {ad.json()['access_token']}"}).json()
         assert rows and rows[0]["albus_id"] == me["albus_id"] and rows[0]["company_name"] == "Demo Company"
+
+
+def test_backfill_gives_old_students_an_albus_id():
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.main import app
+    from app.models.student import Student
+    from app.utils.albus_id import backfill_albus_ids
+
+    async def go():
+        st = Student(name="Old Student", email="old@example.test", hashed_password="x", self_registered=True)
+        await st.insert()
+        assert await backfill_albus_ids() == 1
+        assert is_valid((await Student.get(st.id)).albus_id)
+        assert await backfill_albus_ids() == 0
+
+    with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
+        c.portal.call(go)
+
+
+def test_demo_mode_creates_no_example_data(monkeypatch):
+    """Demo mode adds the three sign-ins only: dashboards start empty, with no invented people or results."""
+    from unittest.mock import patch
+
+    from fastapi.testclient import TestClient
+    from mongomock_motor import AsyncMongoMockClient
+
+    from app.config import settings
+    from app.main import app
+
+    monkeypatch.setattr(settings, "DEMO_MODE", True)
+    with patch("app.main.AsyncIOMotorClient", AsyncMongoMockClient), TestClient(app) as c:
+        ad = c.post("/api/v1/albus/login", json={"email": "admin@yash", "password": "admin@yash"}).json()["access_token"]
+        stats = c.get("/api/v1/albus/stats", headers={"Authorization": f"Bearer {ad}"}).json()
+        assert (stats["total_students"], stats["total_submissions"], stats["total_assessments"]) == (1, 0, 0)
+        co = c.post("/api/v1/auth/company/login", json={"email": "test@company.com", "password": "testpass@company123"}).json()["access_token"]
+        h = {"Authorization": f"Bearer {co}"}
+        assert c.get("/api/v1/company/dashboard", headers=h).json()["stats"]["submissions"] == 0
+        assert c.get("/api/v1/company/students/search", params={"q": "meera"}, headers=h).json()["results"] == []

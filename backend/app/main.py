@@ -100,8 +100,12 @@ async def lifespan(app: FastAPI):
     # ── Super admin comes only from ALBUS_EMAIL / ALBUS_PASSWORD (env is the source of truth) ──
     await sync_admin()
     await seed_demo_accounts()
-    if issued := await backfill_albus_ids():
-        logger.info("Issued Albus IDs to %d existing students", issued)
+    try:
+        n = await backfill_albus_ids()
+        if n:
+            logger.info("Issued Albus IDs to %d existing students", n)
+    except Exception as e:
+        logger.warning("Albus ID backfill skipped: %s", e)
 
     # ── Redis cache warmup ──
     try:
